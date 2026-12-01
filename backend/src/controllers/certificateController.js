@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import pool from "../config/db.js";
+import { createNotification } from "../utils/notifications.js";
 
 export const getStudentCompletedApplications = async (req, res) => {
   try {
@@ -65,14 +66,19 @@ export const saveCertificateFullName = async (req, res) => {
 export const issueCertificate = async (req, res) => {
   try {
     const { applicationId } = req.params;
+    if (!/^[1-9]\d*$/.test(String(applicationId))) {
+      return res.status(400).json({ success: false, message: "Invalid application ID." });
+    }
     const applicationResult = await pool.query(
       `
       SELECT a.id AS application_id, a.student_id, a.internship_id,
              a.status, a.internship_completed_at, a.certificate_full_name,
-             i.company_id, c.user_id AS company_user_id
+             i.company_id, c.user_id AS company_user_id,
+             i.title AS internship_title, sp.user_id AS student_user_id
       FROM applications a
       INNER JOIN internships i ON a.internship_id = i.id
       INNER JOIN companies c ON i.company_id = c.id
+      INNER JOIN student_profiles sp ON sp.id = a.student_id
       WHERE a.id = $1 LIMIT 1
       `,
       [applicationId]
@@ -111,6 +117,11 @@ export const issueCertificate = async (req, res) => {
     if (!result.rows.length) {
       return res.status(409).json({ success: false, message: "A certificate has already been issued for this application." });
     }
+    await createNotification(
+      application.student_user_id,
+      "Certificate issued",
+      `Your certificate for "${application.internship_title}" has been issued. Certificate ID: ${result.rows[0].certificate_id}.`
+    );
     return res.status(201).json({ success: true, message: "Certificate issued successfully.", certificate: result.rows[0] });
   } catch (error) {
     console.error("Issue certificate error:", error);

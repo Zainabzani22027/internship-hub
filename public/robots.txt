@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /student
+Disallow: /company
+Disallow: /admin
+Disallow: /auth/
+
+Sitemap: https://internship-hub-zeta.vercel.app/sitemap.xml

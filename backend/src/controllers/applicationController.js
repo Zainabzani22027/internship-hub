@@ -1,4 +1,10 @@
 import pool from "../config/db.js";
+import {
+  createNotification,
+  describeApplicationStatus,
+} from "../utils/notifications.js";
+
+const isPositiveInteger = (value) => /^[1-9]\d*$/.test(String(value));
 
 const getStudentProfileId = async (userId) => {
   const result = await pool.query(
@@ -14,7 +20,12 @@ export const applyForInternship = async (req, res) => {
 
   try {
     const { internshipId } = req.params;
-    const { coverLetter } = req.body;
+    const coverLetter =
+      typeof req.body?.coverLetter === "string" ? req.body.coverLetter : "";
+
+    if (!isPositiveInteger(internshipId)) {
+      return res.status(400).json({ success: false, message: "Invalid internship ID." });
+    }
 
     const studentProfileId = await getStudentProfileId(req.user.id);
     if (!studentProfileId) {
@@ -30,11 +41,18 @@ export const applyForInternship = async (req, res) => {
     // Lock the internship while applying so a company cannot delete it at the same time.
     const internshipResult = await client.query(
       `
-      SELECT id, approval_status, internship_status
-      FROM internships
-      WHERE id = $1
+      SELECT
+        i.id,
+        i.approval_status,
+        i.internship_status,
+        (i.deadline IS NOT NULL AND i.deadline::date < CURRENT_DATE) AS deadline_passed,
+        u.is_active AS company_active
+      FROM internships i
+      INNER JOIN companies c ON c.id = i.company_id
+      INNER JOIN users u ON u.id = c.user_id
+      WHERE i.id = $1
       LIMIT 1
-      FOR UPDATE
+      FOR UPDATE OF i
       `,
       [internshipId]
     );
@@ -46,12 +64,25 @@ export const applyForInternship = async (req, res) => {
     }
 
     const internship = internshipResult.rows[0];
-    if (internship.approval_status !== "APPROVED" || internship.internship_status !== "LIVE") {
+    if (
+      internship.approval_status !== "APPROVED" ||
+      internship.internship_status !== "LIVE" ||
+      !internship.company_active
+    ) {
       await client.query("ROLLBACK");
       transactionStarted = false;
       return res.status(400).json({
         success: false,
         message: "This internship is not currently available for applications.",
+      });
+    }
+
+    if (internship.deadline_passed) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+      return res.status(400).json({
+        success: false,
+        message: "The application deadline for this internship has passed.",
       });
     }
 
@@ -156,23 +187,71 @@ export const updateApplicationStatus = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid application status." });
     }
 
+    if (!isPositiveInteger(id)) {
+      return res.status(400).json({ success: false, message: "Invalid application ID." });
+    }
+
+    const ownedResult = await pool.query(
+      `
+      SELECT
+        a.id,
+        a.internship_completed_at,
+        sp.user_id AS student_user_id,
+        i.title AS internship_title,
+        EXISTS (
+          SELECT 1 FROM certificates cert WHERE cert.application_id = a.id
+        ) AS has_certificate
+      FROM applications a
+      INNER JOIN internships i ON i.id = a.internship_id
+      INNER JOIN companies c ON c.id = i.company_id
+      INNER JOIN student_profiles sp ON sp.id = a.student_id
+      WHERE a.id = $1
+        AND c.user_id = $2
+      LIMIT 1
+      `,
+      [id, req.user.id]
+    );
+
+    if (!ownedResult.rows.length) {
+      return res.status(404).json({ success: false, message: "Application not found or you are not authorized to update it." });
+    }
+
+    const owned = ownedResult.rows[0];
+
+    // Completed or certified records are final and must not be changed.
+    if (owned.internship_completed_at || owned.has_certificate) {
+      return res.status(409).json({
+        success: false,
+        message: "This internship has been completed. Its application status can no longer be changed.",
+      });
+    }
+
     const result = await pool.query(
       `
       UPDATE applications a
       SET status = $1, updated_at = CURRENT_TIMESTAMP
-      FROM internships i
-      INNER JOIN companies c ON c.id = i.company_id
       WHERE a.id = $2
-        AND a.internship_id = i.id
-        AND c.user_id = $3
+        AND a.internship_completed_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM certificates cert WHERE cert.application_id = a.id
+        )
       RETURNING a.*
       `,
-      [status, id, req.user.id]
+      [status, id]
     );
 
     if (!result.rows.length) {
-      return res.status(404).json({ success: false, message: "Application not found or you are not authorized to update it." });
+      return res.status(409).json({
+        success: false,
+        message: "This internship has been completed. Its application status can no longer be changed.",
+      });
     }
+
+    await createNotification(
+      owned.student_user_id,
+      "Application status updated",
+      `Your application for "${owned.internship_title}" ${describeApplicationStatus(status)}.`
+    );
 
     return res.status(200).json({
       success: true,

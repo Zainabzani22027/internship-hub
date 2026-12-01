@@ -6,6 +6,8 @@ import Signup from "./pages/Signup";
 import About from "./pages/About";
 import NotFound from "./pages/NotFound";
 import OAuthCallback from "./pages/OAuthCallback.jsx";
+import RequireAuth from "./components/RequireAuth";
+import VerifyCertificate from "./pages/VerifyCertificate";
 
 import StudentLayout from "./layouts/StudentLayout";
 import AdminLayout from "./layouts/AdminLayout";
@@ -38,6 +40,7 @@ import ManageCompanies from "./pages/admin/ManageCompanies";
 import ManageAdminInternships from "./pages/admin/ManageInternships";
 import ManageCertificates from "./pages/admin/ManageCertificates";
 import Reports from "./pages/admin/Reports";
+import AdminSettings from "./pages/admin/AdminSettings";
 
 function App() {
   return (
@@ -68,6 +71,16 @@ function App() {
           element={<About />}
         />
 
+        <Route
+          path="/verify"
+          element={<VerifyCertificate />}
+        />
+
+        <Route
+          path="/verify/:certificateId"
+          element={<VerifyCertificate />}
+        />
+
         {/* =========================
             GOOGLE / APPLE OAUTH
         ========================== */}
@@ -83,7 +96,11 @@ function App() {
 
         <Route
           path="/student"
-          element={<StudentLayout />}
+          element={
+            <RequireAuth roles={["STUDENT"]}>
+              <StudentLayout />
+            </RequireAuth>
+          }
         >
 
           <Route
@@ -132,6 +149,9 @@ function App() {
             COMPANY PANEL
         ========================== */}
 
+        {/* Pathless guard route: all company pages require a COMPANY session. */}
+        <Route element={<RequireAuth roles={["COMPANY"]} />}>
+
         <Route
           path="/company"
           element={<CompanyHome />}
@@ -177,13 +197,19 @@ function App() {
           element={<CompanyCertificates />}
         />
 
+        </Route>
+
         {/* =========================
             ADMIN PANEL
         ========================== */}
 
         <Route
           path="/admin"
-          element={<AdminLayout />}
+          element={
+            <RequireAuth roles={["ADMIN"]}>
+              <AdminLayout />
+            </RequireAuth>
+          }
         >
 
           <Route
@@ -214,6 +240,11 @@ function App() {
           <Route
             path="reports"
             element={<Reports />}
+          />
+
+          <Route
+            path="settings"
+            element={<AdminSettings />}
           />
 
         </Route>

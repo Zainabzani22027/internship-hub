@@ -905,7 +905,6 @@ export const updateAdminCompany = async (
       success: false,
       message:
         "Unable to update company information.",
-      error: error.message,
     });
   } finally {
     client.release();

@@ -25,6 +25,10 @@ export const getLiveInternships = async (req, res) => {
     const conditions = [
       "i.approval_status = 'APPROVED'",
       "i.internship_status = 'LIVE'",
+      // Hide internships whose application deadline has passed
+      // and internships of deactivated company accounts.
+      "(i.deadline IS NULL OR i.deadline::date >= CURRENT_DATE)",
+      "company_user.is_active = TRUE",
     ];
 
     const values = [];
@@ -56,6 +60,13 @@ export const getLiveInternships = async (req, res) => {
     */
 
     if (categoryId) {
+      if (!/^[1-9]\d*$/.test(String(categoryId))) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid category.",
+        });
+      }
+
       conditions.push(
         `i.category_id = $${parameterIndex}`
       );
@@ -166,6 +177,9 @@ export const getLiveInternships = async (req, res) => {
 
       INNER JOIN companies c
         ON i.company_id = c.id
+
+      INNER JOIN users company_user
+        ON company_user.id = c.user_id
 
       INNER JOIN categories cat
         ON i.category_id = cat.id

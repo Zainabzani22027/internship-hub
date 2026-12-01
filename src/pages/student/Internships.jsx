@@ -8,7 +8,15 @@ import {
   FiBookmark,
 } from "react-icons/fi";
 
-import { apiGet } from "../../utils/api";
+import { apiDelete, apiGet, apiPost } from "../../utils/api";
+
+const emptyFilters = {
+  search: "",
+  country: "",
+  city: "",
+  workMode: "",
+  categoryId: "",
+};
 
 function Internships() {
   const [internships, setInternships] = useState([]);
@@ -21,31 +29,42 @@ function Internships() {
   const [workMode, setWorkMode] = useState("");
   const [categoryId, setCategoryId] = useState("");
 
-  const loadInternships = async () => {
+  const [categories, setCategories] = useState([]);
+  const [savedIds, setSavedIds] = useState(() => new Set());
+  const [savingId, setSavingId] = useState(null);
+
+  // Filters are passed explicitly so "Clear Filters" never reuses stale state.
+  const loadInternships = async (filters = {
+    search,
+    country,
+    city,
+    workMode,
+    categoryId,
+  }) => {
     try {
       setLoading(true);
       setError("");
 
       const params = new URLSearchParams();
 
-      if (search.trim()) {
-        params.append("search", search.trim());
+      if (filters.search.trim()) {
+        params.append("search", filters.search.trim());
       }
 
-      if (country.trim()) {
-        params.append("country", country.trim());
+      if (filters.country.trim()) {
+        params.append("country", filters.country.trim());
       }
 
-      if (city.trim()) {
-        params.append("city", city.trim());
+      if (filters.city.trim()) {
+        params.append("city", filters.city.trim());
       }
 
-      if (workMode) {
-        params.append("workMode", workMode);
+      if (filters.workMode) {
+        params.append("workMode", filters.workMode);
       }
 
-      if (categoryId) {
-        params.append("categoryId", categoryId);
+      if (filters.categoryId) {
+        params.append("categoryId", filters.categoryId);
       }
 
       const query = params.toString();
@@ -69,8 +88,29 @@ function Internships() {
     }
   };
 
+  const loadCategoriesAndSaved = async () => {
+    try {
+      const [categoryData, savedData] = await Promise.all([
+        apiGet("/categories"),
+        apiGet("/saved-internships"),
+      ]);
+
+      setCategories(categoryData.categories || []);
+      setSavedIds(
+        new Set(
+          (savedData.savedInternships || []).map((item) =>
+            String(item.internship_id)
+          )
+        )
+      );
+    } catch (err) {
+      console.error("Load categories or saved internships error:", err);
+    }
+  };
+
   useEffect(() => {
-    loadInternships();
+    loadInternships(emptyFilters);
+    loadCategoriesAndSaved();
   }, []);
 
   const handleSearch = (event) => {
@@ -85,9 +125,40 @@ function Internships() {
     setWorkMode("");
     setCategoryId("");
 
-    setTimeout(() => {
-      loadInternships();
-    }, 0);
+    loadInternships(emptyFilters);
+  };
+
+  const toggleSaved = async (internshipId) => {
+    const key = String(internshipId);
+    const isSaved = savedIds.has(key);
+
+    try {
+      setSavingId(key);
+      setError("");
+
+      if (isSaved) {
+        await apiDelete(`/saved-internships/${internshipId}`);
+      } else {
+        await apiPost(`/saved-internships/${internshipId}`);
+      }
+
+      setSavedIds((current) => {
+        const next = new Set(current);
+        if (isSaved) {
+          next.delete(key);
+        } else {
+          next.add(key);
+        }
+        return next;
+      });
+    } catch (err) {
+      setError(
+        err.message ||
+          "Unable to update saved internships."
+      );
+    } finally {
+      setSavingId(null);
+    }
   };
 
   return (
@@ -187,37 +258,14 @@ function Internships() {
                 All Categories
               </option>
 
-              <option value="1">
-                Computer Science
-              </option>
-
-              <option value="2">
-                Information Technology
-              </option>
-
-              <option value="3">
-                Software Engineering
-              </option>
-
-              <option value="4">
-                Cyber Security
-              </option>
-
-              <option value="5">
-                AI & Machine Learning
-              </option>
-
-              <option value="6">
-                Marketing
-              </option>
-
-              <option value="7">
-                Design
-              </option>
-
-              <option value="8">
-                Data Science
-              </option>
+              {categories.map((category) => (
+                <option
+                  key={category.id}
+                  value={String(category.id)}
+                >
+                  {category.name}
+                </option>
+              ))}
             </select>
 
             {/* Search Button */}
@@ -305,10 +353,28 @@ function Internships() {
 
                     <button
                       type="button"
-                      className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
-                      title="Save internship"
+                      onClick={() => toggleSaved(internship.id)}
+                      disabled={savingId === String(internship.id)}
+                      aria-pressed={savedIds.has(String(internship.id))}
+                      className={`rounded-lg p-2 transition hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 ${
+                        savedIds.has(String(internship.id))
+                          ? "text-blue-600"
+                          : "text-slate-400"
+                      }`}
+                      title={
+                        savedIds.has(String(internship.id))
+                          ? "Remove from saved internships"
+                          : "Save internship"
+                      }
                     >
-                      <FiBookmark size={20} />
+                      <FiBookmark
+                        size={20}
+                        fill={
+                          savedIds.has(String(internship.id))
+                            ? "currentColor"
+                            : "none"
+                        }
+                      />
                     </button>
                   </div>
 

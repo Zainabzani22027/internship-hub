@@ -64,7 +64,6 @@ export const getStudentProfile = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to get student profile.",
-      error: error.message,
     });
   }
 };
@@ -93,9 +92,24 @@ export const updateStudentProfile = async (
       graduationYear,
       about,
       skills,
-      cvUrl,
-      profileImageUrl,
     } = req.body;
+
+    // cv_url and profile_image_url are set only by the upload endpoints
+    // (/api/students/profile/cv and /image), never from this request body.
+
+    if (
+      graduationYear !== undefined &&
+      graduationYear !== null &&
+      graduationYear !== "" &&
+      (!Number.isInteger(Number(graduationYear)) ||
+        Number(graduationYear) < 1950 ||
+        Number(graduationYear) > 2100)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid graduation year.",
+      });
+    }
 
     // Update user's name
     await pool.query(
@@ -138,8 +152,6 @@ export const updateStudentProfile = async (
           graduation_year,
           about,
           skills,
-          cv_url,
-          profile_image_url,
           profile_completion
         )
         VALUES (
@@ -152,8 +164,6 @@ export const updateStudentProfile = async (
           $7,
           $8,
           $9,
-          $10,
-          $11,
           0
         )
         `,
@@ -169,8 +179,6 @@ export const updateStudentProfile = async (
           Array.isArray(skills)
             ? skills
             : [],
-          cvUrl || null,
-          profileImageUrl || null,
         ]
       );
     } else {
@@ -185,10 +193,8 @@ export const updateStudentProfile = async (
           degree = $5,
           graduation_year = $6,
           about = $7,
-          skills = $8,
-          cv_url = $9,
-          profile_image_url = $10
-        WHERE user_id = $11
+          skills = $8
+        WHERE user_id = $9
         `,
         [
           phone || null,
@@ -201,8 +207,6 @@ export const updateStudentProfile = async (
           Array.isArray(skills)
             ? skills
             : [],
-          cvUrl || null,
-          profileImageUrl || null,
           req.user.id,
         ]
       );
@@ -296,7 +300,6 @@ export const updateStudentProfile = async (
       success: false,
       message:
         "Unable to update student profile.",
-      error: error.message,
     });
   }
 };

@@ -8,6 +8,7 @@ import {
   FaChartBar,
   FaChevronRight,
   FaClipboardList,
+  FaCog,
   FaGraduationCap,
   FaSignOutAlt,
   FaTimes,
@@ -51,6 +52,11 @@ function AdminLayout() {
       path: "/admin/reports",
       icon: <FaChartBar />,
     },
+    {
+      name: "Settings",
+      path: "/admin/settings",
+      icon: <FaCog />,
+    },
   ];
 
   const handleLogout = () => {
@@ -59,7 +65,10 @@ function AdminLayout() {
     );
 
     if (confirmLogout) {
-      navigate("/login");
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+
+      navigate("/login", { replace: true });
     }
   };
 

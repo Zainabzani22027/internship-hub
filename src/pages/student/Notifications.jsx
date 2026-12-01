@@ -5,7 +5,6 @@ import {
   FaCheckCircle,
   FaClock,
   FaEnvelopeOpen,
-  FaTrash,
 } from "react-icons/fa";
 
 import { apiGet, apiPut } from "../../utils/api";

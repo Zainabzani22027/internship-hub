@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
-  User,
   GraduationCap,
   MapPin,
   BriefcaseBusiness,
@@ -14,7 +13,14 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-import { apiGet } from "../../utils/api";
+import { API_BASE_URL, apiGet } from "../../utils/api";
+
+// Uploaded files stored locally are served by the backend at /uploads/...
+const getAssetUrl = (fileUrl) => {
+  if (/^https?:\/\//i.test(fileUrl)) return fileUrl;
+  const apiOrigin = API_BASE_URL.replace(/\/api\/?$/, "");
+  return `${apiOrigin}${fileUrl.startsWith("/") ? "" : "/"}${fileUrl}`;
+};
 
 function ApplicationDetails() {
   const { id } = useParams();
@@ -538,21 +544,11 @@ function ApplicationDetails() {
                       application.cv_url ||
                       application.cvUrl;
 
-                    if (
-                      cv.startsWith("http")
-                    ) {
-                      window.open(
-                        cv,
-                        "_blank",
-                        "noopener,noreferrer"
-                      );
-                    } else {
-                      window.open(
-                        `http://localhost:5000${cv}`,
-                        "_blank",
-                        "noopener,noreferrer"
-                      );
-                    }
+                    window.open(
+                      getAssetUrl(cv),
+                      "_blank",
+                      "noopener,noreferrer"
+                    );
                   }}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
                 >

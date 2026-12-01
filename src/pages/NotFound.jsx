@@ -1,4 +1,11 @@
+import { usePageMeta } from "../utils/usePageMeta";
+
 function NotFound() {
+  usePageMeta({
+    title: "Page Not Found | InternShipHub",
+    noIndex: true,
+  });
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
       <div className="text-center">

@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import multer from "multer";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -28,6 +29,20 @@ const app = express();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+/*
+|--------------------------------------------------------------------------
+| BASIC SECURITY HEADERS
+|--------------------------------------------------------------------------
+*/
+
+app.disable("x-powered-by");
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -251,7 +266,32 @@ app.use((req, res) => {
 |--------------------------------------------------------------------------
 */
 
+// Express requires four parameters to recognise an error handler.
+// eslint-disable-next-line no-unused-vars
 app.use((error, req, res, next) => {
+  // Upload limits (for example, a file that is too large).
+  if (error instanceof multer.MulterError) {
+    return res.status(400).json({
+      success: false,
+      message:
+        error.code === "LIMIT_FILE_SIZE"
+          ? "The selected file is too large."
+          : "Invalid file upload.",
+    });
+  }
+
+  // Client errors such as malformed JSON or a rejected file type.
+  const status = error.status || error.statusCode;
+
+  if (status >= 400 && status < 500) {
+    return res.status(status).json({
+      success: false,
+      message: error.expose
+        ? error.message
+        : "Invalid request.",
+    });
+  }
+
   console.error(
     "Global server error:",
     error

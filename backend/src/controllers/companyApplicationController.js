@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { createNotification } from "../utils/notifications.js";
 
 export const getCompanyApplications = async (req, res) => {
   try {
@@ -70,24 +71,68 @@ export const getCompanyApplications = async (req, res) => {
 export const markInternshipCompleted = async (req, res) => {
   try {
     const { applicationId } = req.params;
+
+    if (!/^[1-9]\d*$/.test(String(applicationId))) {
+      return res.status(400).json({ success: false, message: "Invalid application ID." });
+    }
+
+    // Only the first completion is recorded; repeating the action is harmless.
     const result = await pool.query(
       `
       UPDATE applications a
-      SET internship_completed_at = COALESCE(a.internship_completed_at, CURRENT_TIMESTAMP),
-          internship_completed_by = COALESCE(a.internship_completed_by, $1),
+      SET internship_completed_at = CURRENT_TIMESTAMP,
+          internship_completed_by = $1,
           updated_at = CURRENT_TIMESTAMP
-      FROM internships i
-      INNER JOIN companies c ON c.id = i.company_id
+      FROM internships i, companies c, student_profiles sp
       WHERE a.id = $2
         AND a.internship_id = i.id
+        AND c.id = i.company_id
+        AND sp.id = a.student_id
         AND c.user_id = $1
         AND a.status = 'SELECTED'
-      RETURNING a.id, a.internship_completed_at, a.certificate_full_name
+        AND a.internship_completed_at IS NULL
+      RETURNING a.id, a.internship_completed_at, a.certificate_full_name,
+        sp.user_id AS student_user_id, i.title AS internship_title
       `,
       [req.user.id, applicationId]
     );
 
-    if (!result.rows.length) {
+    if (result.rows.length) {
+      const completed = result.rows[0];
+
+      await createNotification(
+        completed.student_user_id,
+        "Internship completed",
+        `Your internship "${completed.internship_title}" has been marked as completed. Confirm your full name on the Certificates page to receive your certificate.`
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Student internship marked as completed.",
+        application: {
+          id: completed.id,
+          internship_completed_at: completed.internship_completed_at,
+          certificate_full_name: completed.certificate_full_name,
+        },
+      });
+    }
+
+    const existingResult = await pool.query(
+      `
+      SELECT a.id, a.internship_completed_at, a.certificate_full_name
+      FROM applications a
+      INNER JOIN internships i ON i.id = a.internship_id
+      INNER JOIN companies c ON c.id = i.company_id
+      WHERE a.id = $1
+        AND c.user_id = $2
+        AND a.status = 'SELECTED'
+        AND a.internship_completed_at IS NOT NULL
+      LIMIT 1
+      `,
+      [applicationId, req.user.id]
+    );
+
+    if (!existingResult.rows.length) {
       return res.status(400).json({
         success: false,
         message: "Only a student selected for your internship can be marked completed.",
@@ -96,8 +141,8 @@ export const markInternshipCompleted = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Student internship marked as completed.",
-      application: result.rows[0],
+      message: "Student internship was already marked as completed.",
+      application: existingResult.rows[0],
     });
   } catch (error) {
     console.error("Mark internship completed error:", error);

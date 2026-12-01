@@ -8,6 +8,7 @@ import {
   googleCallback,
   appleAuth,
   appleCallback,
+  changePassword,
 } from "../controllers/authController.js";
 
 import {
@@ -37,6 +38,12 @@ router.get(
   "/me",
   protect,
   getMe
+);
+
+router.put(
+  "/change-password",
+  protect,
+  changePassword
 );
 
 /*

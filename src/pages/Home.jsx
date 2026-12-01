@@ -1,6 +1,14 @@
 import { Link } from "react-router-dom";
+import { usePageMeta } from "../utils/usePageMeta";
 
 function Home() {
+  usePageMeta({
+    title: "InternShipHub — Opportunities Without Borders",
+    description:
+      "InternShipHub connects students with verified companies offering internships worldwide. Discover internships, apply online and earn verifiable completion certificates.",
+    path: "/",
+  });
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
       {/* NAVBAR */}

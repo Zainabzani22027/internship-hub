@@ -1,4 +1,13 @@
+import { usePageMeta } from "../utils/usePageMeta";
+
 function About() {
+  usePageMeta({
+    title: "About | InternShipHub",
+    description:
+      "Learn about InternShipHub, the platform connecting students with verified companies offering internships worldwide.",
+    path: "/about",
+  });
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
       <div className="rounded-2xl bg-white p-10 text-center shadow-lg">

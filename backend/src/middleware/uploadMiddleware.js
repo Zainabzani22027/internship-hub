@@ -9,7 +9,10 @@ const createUpload = ({ allowedExtensions, maxFileSize, message }) =>
     fileFilter: (req, file, callback) => {
       const extension = path.extname(file.originalname || "").toLowerCase();
       if (!allowedExtensions.includes(extension)) {
-        return callback(new Error(message));
+        const error = new Error(message);
+        error.status = 400;
+        error.expose = true;
+        return callback(error);
       }
       callback(null, true);
     },

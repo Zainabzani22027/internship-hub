@@ -125,15 +125,23 @@ export const reviewInternship = async (req, res) => {
     const internshipResult = await client.query(
       `
       SELECT
-        id,
-        company_id,
-        title,
-        approval_status,
-        internship_status
+        i.id,
+        i.company_id,
+        i.title,
+        i.approval_status,
+        i.internship_status,
+        c.verification_status AS company_verification_status,
+        u.is_active AS company_active
 
-      FROM internships
+      FROM internships i
 
-      WHERE id = $1
+      INNER JOIN companies c
+        ON c.id = i.company_id
+
+      INNER JOIN users u
+        ON u.id = c.user_id
+
+      WHERE i.id = $1
 
       LIMIT 1
       `,
@@ -177,6 +185,20 @@ export const reviewInternship = async (req, res) => {
     */
 
     if (status === "APPROVED") {
+      // Only verified, active companies may publish internships.
+      if (
+        internship.company_verification_status !== "VERIFIED" ||
+        !internship.company_active
+      ) {
+        await client.query("ROLLBACK");
+
+        return res.status(400).json({
+          success: false,
+          message:
+            "This internship cannot be approved because the company is not verified or its account is inactive.",
+        });
+      }
+
       const result = await client.query(
         `
         UPDATE internships

@@ -57,7 +57,6 @@ function CompanyCertificates() {
             applicationId:
               application.id,
 
-            certificateFullName: application.certificate_full_name || "",
             name:
               application.student_name ||
               application.studentName ||
@@ -85,7 +84,13 @@ function CompanyCertificates() {
 
             completedAt: application.internship_completed_at || null,
             certificateFullName: application.certificate_full_name || "",
-            status: application.certificate_id ? "Certificate Issued" : (application.internship_completed_at ? "Name Confirmation Required" : "Awaiting Completion"),
+            status: application.certificate_id
+              ? "Certificate Issued"
+              : !application.internship_completed_at
+                ? "Awaiting Completion"
+                : application.certificate_full_name
+                  ? "Ready to Issue"
+                  : "Name Confirmation Required",
 
             certificateId:
               application.certificate_id ||

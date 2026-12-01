@@ -133,9 +133,10 @@ export const updateStudentProfile = async (req, res) => {
       graduationYear,
       about,
       skills,
-      cvUrl,
-      profileImageUrl,
     } = req.body;
+
+    // cv_url and profile_image_url are set only by the upload endpoints,
+    // never from this request body.
 
     /*
     |--------------------------------------------------------------------------
@@ -262,6 +263,20 @@ export const updateStudentProfile = async (req, res) => {
       | Calculate Profile Completion
       |--------------------------------------------------------------------------
       */
+
+      const existingFiles = await client.query(
+        `
+        SELECT cv_url, profile_image_url
+        FROM student_profiles
+        WHERE user_id = $1
+        LIMIT 1
+        `,
+        [req.user.id]
+      );
+
+      const cvUrl = existingFiles.rows[0]?.cv_url || null;
+      const profileImageUrl =
+        existingFiles.rows[0]?.profile_image_url || null;
 
       const profileCompletion = calculateProfileCompletion({
         fullName: fullName.trim(),

@@ -217,10 +217,10 @@ function Reports() {
         "Recently";
 
       const icons = [
-        <FaBuilding />,
-        <FaBriefcase />,
-        <FaUserGraduate />,
-        <FaCheckCircle />,
+        <FaBuilding key="building" />,
+        <FaBriefcase key="briefcase" />,
+        <FaUserGraduate key="student" />,
+        <FaCheckCircle key="check" />,
       ];
 
       const styles = [

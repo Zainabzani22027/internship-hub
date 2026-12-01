@@ -13,6 +13,13 @@ import {
   findUserByProvider,
 } from "../models/userModel.js";
 
+import { generateToken } from "../utils/authToken.js";
+
+import {
+  BCRYPT_SALT_ROUNDS,
+  validateNewPassword,
+} from "../utils/passwordPolicy.js";
+
 /*
 |--------------------------------------------------------------------------
 | CONSTANTS
@@ -53,21 +60,10 @@ const APPLE_REDIRECT_URI =
 |--------------------------------------------------------------------------
 | JWT
 |--------------------------------------------------------------------------
+| generateToken (utils/authToken.js) embeds a password fingerprint so
+| tokens issued before a password change are rejected by `protect`.
+|--------------------------------------------------------------------------
 */
-
-const generateToken = (user) => {
-  return jwt.sign(
-    {
-      id: user.id,
-      role: user.role,
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn:
-        process.env.JWT_EXPIRES_IN || "7d",
-    }
-  );
-};
 
 /*
 |--------------------------------------------------------------------------
@@ -119,6 +115,26 @@ const redirectWithError = (
   return res.redirect(
     `${FRONTEND_URL}/auth/callback?error=${encodedMessage}`
   );
+};
+
+/*
+|--------------------------------------------------------------------------
+| SAFE SOCIAL AUTH ERRORS
+|--------------------------------------------------------------------------
+| Only messages from this error type are shown to the user. Any other
+| error (database, network, provider) is replaced by a generic message.
+|--------------------------------------------------------------------------
+*/
+
+class SocialAuthError extends Error {}
+
+const getSocialAuthErrorMessage = (
+  error,
+  fallback
+) => {
+  return error instanceof SocialAuthError
+    ? error.message
+    : fallback;
 };
 
 /*
@@ -261,6 +277,7 @@ const completeSocialAuthentication = async ({
   mode,
   role,
   companyName,
+  emailVerified,
 }) => {
   let user =
     await findUserByProvider(
@@ -276,12 +293,25 @@ const completeSocialAuthentication = async ({
 
   if (user) {
     if (!user.is_active) {
-      throw new Error(
+      throw new SocialAuthError(
         "Your account is currently inactive."
       );
     }
 
     return user;
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | Email ownership must be verified by the provider before the
+  | email can be linked to an existing account or used for a new one.
+  |--------------------------------------------------------------------------
+  */
+
+  if (!emailVerified) {
+    throw new SocialAuthError(
+      "Your social account email is not verified. Please verify it with the provider or use email and password."
+    );
   }
 
   /*
@@ -295,8 +325,15 @@ const completeSocialAuthentication = async ({
 
   if (user) {
     if (!user.is_active) {
-      throw new Error(
+      throw new SocialAuthError(
         "Your account is currently inactive."
+      );
+    }
+
+    // Admin accounts are never linked automatically to a social login.
+    if (user.role === "ADMIN") {
+      throw new SocialAuthError(
+        "Administrator accounts must sign in with email and password."
       );
     }
 
@@ -324,7 +361,8 @@ const completeSocialAuthentication = async ({
           provider_uid,
           is_active,
           created_at,
-          updated_at
+          updated_at,
+          password_hash
         `,
         [
           providerUid,
@@ -343,7 +381,7 @@ const completeSocialAuthentication = async ({
   */
 
   if (mode === "login") {
-    throw new Error(
+    throw new SocialAuthError(
       "No account was found for this social account. Please use Sign Up first."
     );
   }
@@ -534,7 +572,10 @@ export const register = async (
     await client.query("COMMIT");
 
     const token =
-      generateToken(user);
+      generateToken({
+        ...user,
+        password_hash: passwordHash,
+      });
 
     return res.status(201).json({
       success: true,
@@ -855,6 +896,8 @@ export const googleCallback =
               stateData.role,
             companyName:
               stateData.companyName,
+            emailVerified:
+              googleUser.email_verified === true,
           }
         );
 
@@ -867,13 +910,15 @@ export const googleCallback =
     } catch (error) {
       console.error(
         "Google callback error:",
-        error
+        error.message
       );
 
       return redirectWithError(
         res,
-        error.message ||
+        getSocialAuthErrorMessage(
+          error,
           "Google authentication failed."
+        )
       );
     }
   };
@@ -1162,6 +1207,10 @@ export const appleCallback =
               stateData.role,
             companyName:
               stateData.companyName,
+            // Apple sends email_verified as a boolean or as the string "true".
+            emailVerified:
+              claims.email_verified === true ||
+              claims.email_verified === "true",
           }
         );
 
@@ -1174,13 +1223,15 @@ export const appleCallback =
     } catch (error) {
       console.error(
         "Apple callback error:",
-        error
+        error.message
       );
 
       return redirectWithError(
         res,
-        error.message ||
+        getSocialAuthErrorMessage(
+          error,
           "Apple authentication failed."
+        )
       );
     }
   };
@@ -1223,6 +1274,167 @@ export const getMe = async (
       success: false,
       message:
         "Unable to get user information.",
+    });
+  }
+};
+
+/*
+|--------------------------------------------------------------------------
+| CHANGE PASSWORD
+|--------------------------------------------------------------------------
+| PUT /api/auth/change-password
+| Authenticated users can change only their own password.
+| A new token is returned; every previously issued token becomes invalid.
+|--------------------------------------------------------------------------
+*/
+
+export const changePassword = async (
+  req,
+  res
+) => {
+  try {
+    const {
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    } = req.body || {};
+
+    if (
+      typeof currentPassword !== "string" ||
+      currentPassword.length === 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Current password is required.",
+      });
+    }
+
+    const policyError =
+      validateNewPassword(newPassword);
+
+    if (policyError) {
+      return res.status(400).json({
+        success: false,
+        message: policyError,
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "New password and confirm password do not match.",
+      });
+    }
+
+    if (newPassword === currentPassword) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "New password must be different from the current password.",
+      });
+    }
+
+    const userResult =
+      await pool.query(
+        `
+        SELECT id, role, is_active, password_hash
+        FROM users
+        WHERE id = $1
+        LIMIT 1
+        `,
+        [req.user.id]
+      );
+
+    const user =
+      userResult.rows[0];
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    if (!user.password_hash) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "This account signs in with Google or Apple and has no password to change.",
+      });
+    }
+
+    const currentMatches =
+      await bcrypt.compare(
+        currentPassword,
+        user.password_hash
+      );
+
+    if (!currentMatches) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Current password is incorrect.",
+      });
+    }
+
+    const newPasswordHash =
+      await bcrypt.hash(
+        newPassword,
+        BCRYPT_SALT_ROUNDS
+      );
+
+    // Only update if the hash has not changed since it was checked.
+    const updateResult =
+      await pool.query(
+        `
+        UPDATE users
+        SET
+          password_hash = $1,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = $2
+          AND password_hash = $3
+        RETURNING id, role
+        `,
+        [
+          newPasswordHash,
+          user.id,
+          user.password_hash,
+        ]
+      );
+
+    if (updateResult.rows.length === 0) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Your password was changed by another session. Please log in again.",
+      });
+    }
+
+    const token =
+      generateToken({
+        id: user.id,
+        role: user.role,
+        password_hash: newPasswordHash,
+      });
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "Password changed successfully. Other sessions have been signed out.",
+      token,
+    });
+  } catch (error) {
+    console.error(
+      "Change password error:",
+      error.message
+    );
+
+    return res.status(500).json({
+      success: false,
+      message:
+        "Unable to change password.",
     });
   }
 };

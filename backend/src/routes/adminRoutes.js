@@ -8,15 +8,9 @@ import {
   getReports,
 } from "../controllers/adminController.js";
 
-import {
-  getPendingCompanyVerifications,
-  reviewCompanyVerification,
-} from "../controllers/companyController.js";
-
-import {
-  getPendingInternships,
-  reviewInternship,
-} from "../controllers/adminInternshipController.js";
+// Company verification routes live in adminCompanyRoutes.js and
+// internship review routes in adminInternshipRoutes.js (both mounted
+// on /api/admin in app.js), so they are not registered here again.
 
 import {
   getAdminCertificates,
@@ -68,46 +62,6 @@ router.put(
   protect,
   authorize("ADMIN"),
   updateUserStatus
-);
-
-/*
-|--------------------------------------------------------------------------
-| ADMIN COMPANY VERIFICATIONS
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/company-verifications",
-  protect,
-  authorize("ADMIN"),
-  getPendingCompanyVerifications
-);
-
-router.put(
-  "/company-verifications/:id",
-  protect,
-  authorize("ADMIN"),
-  reviewCompanyVerification
-);
-
-/*
-|--------------------------------------------------------------------------
-| ADMIN INTERNSHIPS
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/internships",
-  protect,
-  authorize("ADMIN"),
-  getPendingInternships
-);
-
-router.put(
-  "/internships/:id",
-  protect,
-  authorize("ADMIN"),
-  reviewInternship
 );
 
 /*

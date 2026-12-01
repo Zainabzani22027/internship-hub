@@ -33,7 +33,6 @@ export const getCategories = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to get categories.",
-      error: error.message,
     });
   }
 };

@@ -52,7 +52,6 @@ export const getNotifications = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to get notifications.",
-      error: error.message,
     });
   }
 };
@@ -106,7 +105,6 @@ export const markNotificationAsRead = async (
       success: false,
       message:
         "Unable to mark notification as read.",
-      error: error.message,
     });
   }
 };
@@ -151,7 +149,6 @@ export const markAllNotificationsAsRead = async (
       success: false,
       message:
         "Unable to mark all notifications as read.",
-      error: error.message,
     });
   }
 };

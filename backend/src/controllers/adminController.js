@@ -70,7 +70,6 @@ export const getDashboardStats = async (req, res) => {
       success: false,
       message:
         "Unable to get admin dashboard statistics.",
-      error: error.message,
     });
   }
 };
@@ -132,7 +131,6 @@ export const getAdminStudents = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to get students.",
-      error: error.message,
     });
   }
 };
@@ -240,7 +238,8 @@ export const updateAdminStudent = async (req, res) => {
       `,
       [
         fullName.trim(),
-        email.trim(),
+        // Stored lowercase, matching registration and login lookups.
+        email.trim().toLowerCase(),
         id,
       ]
     );
@@ -344,7 +343,6 @@ export const updateAdminStudent = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to update student.",
-      error: error.message,
     });
   }
 };
@@ -441,7 +439,6 @@ export const updateUserStatus = async (req, res) => {
       success: false,
       message:
         "Unable to update user status.",
-      error: error.message,
     });
   }
 };
@@ -477,7 +474,6 @@ export const getReports = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to get reports.",
-      error: error.message,
     });
   }
 };

@@ -1,4 +1,3 @@
-
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import {
@@ -217,11 +216,14 @@ function StudentHome() {
                   >
                     <div>
                       <p className="font-bold text-[#0F172A]">
-                        {app.internship?.title || "Internship"}
+                        {app.internship_title ||
+                          app.internship?.title ||
+                          "Internship"}
                       </p>
 
                       <p className="mt-1 text-sm text-slate-500">
-                        {app.internship?.company?.name ||
+                        {app.company_name ||
+                          app.internship?.company?.name ||
                           app.internship?.companyName ||
                           app.company?.name ||
                           ""}
