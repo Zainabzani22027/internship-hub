@@ -146,4 +146,57 @@ export const apiUpload = async (endpoint, formData) => {
   return data;
 };
 
+/*
+|--------------------------------------------------------------------------
+| OPEN PROTECTED FILE
+|--------------------------------------------------------------------------
+| Private files (such as CVs) need the Authorization header, so they are
+| downloaded with fetch and shown from a temporary blob URL. The new tab
+| is opened before the request so pop-up blockers allow it.
+|--------------------------------------------------------------------------
+*/
+
+export const openProtectedFile = async (endpoint) => {
+  const token = localStorage.getItem("token");
+  const viewer = window.open("", "_blank");
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}${endpoint}`,
+      {
+        headers: token
+          ? { Authorization: `Bearer ${token}` }
+          : {},
+      }
+    );
+
+    if (!response.ok) {
+      let message = "Unable to open the file.";
+
+      try {
+        message = (await response.json()).message || message;
+      } catch {
+        // Keep the default message.
+      }
+
+      handleUnauthorized(endpoint, token, response);
+      throw new Error(message);
+    }
+
+    const blobUrl = URL.createObjectURL(await response.blob());
+
+    if (viewer) {
+      viewer.opener = null;
+      viewer.location.href = blobUrl;
+    } else {
+      window.location.assign(blobUrl);
+    }
+
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (error) {
+    viewer?.close();
+    throw error;
+  }
+};
+
 export { API_BASE_URL };

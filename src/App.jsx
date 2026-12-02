@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Home from "./pages/Home";
@@ -11,42 +12,60 @@ import VerifyCertificate from "./pages/VerifyCertificate";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 
-import StudentLayout from "./layouts/StudentLayout";
-import AdminLayout from "./layouts/AdminLayout";
+/*
+| Dashboard areas are loaded on demand so public pages (home, login,
+| signup) download much less JavaScript.
+*/
+
+const StudentLayout = lazy(() => import("./layouts/StudentLayout"));
+const AdminLayout = lazy(() => import("./layouts/AdminLayout"));
 
 // Student
-import StudentHome from "./pages/student/StudentHome";
-import Internships from "./pages/student/Internships";
-import InternshipDetails from "./pages/student/InternshipDetails";
-import MyApplications from "./pages/student/MyApplications";
-import SavedInternships from "./pages/student/SavedInternships";
-import StudentProfile from "./pages/student/StudentProfile";
-import Certificates from "./pages/student/Certificates";
-import Notifications from "./pages/student/Notifications";
+const StudentHome = lazy(() => import("./pages/student/StudentHome"));
+const Internships = lazy(() => import("./pages/student/Internships"));
+const InternshipDetails = lazy(() => import("./pages/student/InternshipDetails"));
+const MyApplications = lazy(() => import("./pages/student/MyApplications"));
+const SavedInternships = lazy(() => import("./pages/student/SavedInternships"));
+const StudentProfile = lazy(() => import("./pages/student/StudentProfile"));
+const Certificates = lazy(() => import("./pages/student/Certificates"));
+const Notifications = lazy(() => import("./pages/student/Notifications"));
 
 // Company
-import CompanyHome from "./pages/company/CompanyHome";
-import PostInternship from "./pages/company/PostInternship";
-import ManageInternships from "./pages/company/ManageInternships";
-import CompanyInternshipDetails from "./pages/company/CompanyInternshipDetails";
-import EditInternship from "./pages/company/EditInternship";
-import Applications from "./pages/company/Applications";
-import CompanyProfile from "./pages/company/CompanyProfile";
-import CompanyCertificates from "./pages/company/CompanyCertificates";
-import ApplicationDetails from "./pages/company/ApplicationDetails";
+const CompanyHome = lazy(() => import("./pages/company/CompanyHome"));
+const PostInternship = lazy(() => import("./pages/company/PostInternship"));
+const ManageInternships = lazy(() => import("./pages/company/ManageInternships"));
+const CompanyInternshipDetails = lazy(() => import("./pages/company/CompanyInternshipDetails"));
+const EditInternship = lazy(() => import("./pages/company/EditInternship"));
+const Applications = lazy(() => import("./pages/company/Applications"));
+const CompanyProfile = lazy(() => import("./pages/company/CompanyProfile"));
+const CompanyCertificates = lazy(() => import("./pages/company/CompanyCertificates"));
+const ApplicationDetails = lazy(() => import("./pages/company/ApplicationDetails"));
 
 // Admin
-import AdminHome from "./pages/admin/AdminHome";
-import ManageStudents from "./pages/admin/ManageStudents";
-import ManageCompanies from "./pages/admin/ManageCompanies";
-import ManageAdminInternships from "./pages/admin/ManageInternships";
-import ManageCertificates from "./pages/admin/ManageCertificates";
-import Reports from "./pages/admin/Reports";
-import AdminSettings from "./pages/admin/AdminSettings";
+const AdminHome = lazy(() => import("./pages/admin/AdminHome"));
+const ManageStudents = lazy(() => import("./pages/admin/ManageStudents"));
+const ManageCompanies = lazy(() => import("./pages/admin/ManageCompanies"));
+const ManageAdminInternships = lazy(() => import("./pages/admin/ManageInternships"));
+const ManageCertificates = lazy(() => import("./pages/admin/ManageCertificates"));
+const Reports = lazy(() => import("./pages/admin/Reports"));
+const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
+
+function PageLoader() {
+  return (
+    <div
+      role="status"
+      className="flex min-h-screen items-center justify-center bg-[#F8FAFC]"
+    >
+      <span className="h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
+      <span className="sr-only">Loading...</span>
+    </div>
+  );
+}
 
 function App() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<PageLoader />}>
       <Routes>
 
         {/* =========================
@@ -271,6 +290,7 @@ function App() {
         />
 
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

@@ -6,6 +6,7 @@ import {
 } from "../controllers/studentController.js";
 
 import {
+  getMyCV,
   uploadStudentCV,
   uploadStudentProfileImage,
 } from "../controllers/fileController.js";
@@ -59,6 +60,13 @@ router.post(
   authorize("STUDENT"),
   uploadCV.single("cv"),
   uploadStudentCV
+);
+
+router.get(
+  "/profile/cv",
+  protect,
+  authorize("STUDENT"),
+  getMyCV
 );
 
 router.post(

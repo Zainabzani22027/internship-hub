@@ -5,6 +5,8 @@ import {
   markInternshipCompleted,
 } from "../controllers/companyApplicationController.js";
 
+import { getApplicationCV } from "../controllers/fileController.js";
+
 import {
   protect,
   authorize,
@@ -32,6 +34,13 @@ router.put(
   protect,
   authorize("COMPANY"),
   markInternshipCompleted
+);
+
+router.get(
+  "/applications/:applicationId/cv",
+  protect,
+  authorize("COMPANY"),
+  getApplicationCV
 );
 
 export default router;

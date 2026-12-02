@@ -13,14 +13,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-import { API_BASE_URL, apiGet } from "../../utils/api";
-
-// Uploaded files stored locally are served by the backend at /uploads/...
-const getAssetUrl = (fileUrl) => {
-  if (/^https?:\/\//i.test(fileUrl)) return fileUrl;
-  const apiOrigin = API_BASE_URL.replace(/\/api\/?$/, "");
-  return `${apiOrigin}${fileUrl.startsWith("/") ? "" : "/"}${fileUrl}`;
-};
+import { apiGet, openProtectedFile } from "../../utils/api";
 
 function ApplicationDetails() {
   const { id } = useParams();
@@ -31,6 +24,7 @@ function ApplicationDetails() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cvError, setCvError] = useState("");
 
   useEffect(() => {
     const loadApplication = async () => {
@@ -539,16 +533,20 @@ function ApplicationDetails() {
                 application?.cvUrl) && (
                 <button
                   type="button"
-                  onClick={() => {
-                    const cv =
-                      application.cv_url ||
-                      application.cvUrl;
+                  onClick={async () => {
+                    setCvError("");
 
-                    window.open(
-                      getAssetUrl(cv),
-                      "_blank",
-                      "noopener,noreferrer"
-                    );
+                    try {
+                      // CVs are private: only this company can open them.
+                      await openProtectedFile(
+                        `/company/applications/${application.id}/cv`
+                      );
+                    } catch (viewError) {
+                      setCvError(
+                        viewError.message ||
+                          "Unable to open the CV."
+                      );
+                    }
                   }}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
                 >
@@ -558,6 +556,15 @@ function ApplicationDetails() {
               )}
 
             </div>
+
+            {cvError && (
+              <p
+                role="alert"
+                className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
+                {cvError}
+              </p>
+            )}
 
           </div>
 

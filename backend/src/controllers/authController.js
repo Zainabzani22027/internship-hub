@@ -63,6 +63,30 @@ const APPLE_REDIRECT_URI =
   "http://localhost:5000/api/auth/apple/callback";
 
 /*
+| In production the localhost fallbacks above can never work, so a
+| provider counts as configured only when its redirect URI is set too.
+*/
+const IS_DEPLOYED =
+  Boolean(process.env.VERCEL) ||
+  process.env.NODE_ENV === "production";
+
+const isGoogleConfigured = () =>
+  Boolean(
+    GOOGLE_CLIENT_ID &&
+      GOOGLE_CLIENT_SECRET &&
+      (!IS_DEPLOYED || process.env.GOOGLE_REDIRECT_URI)
+  );
+
+const isAppleConfigured = () =>
+  Boolean(
+    APPLE_CLIENT_ID &&
+      APPLE_TEAM_ID &&
+      APPLE_KEY_ID &&
+      APPLE_PRIVATE_KEY &&
+      (!IS_DEPLOYED || process.env.APPLE_REDIRECT_URI)
+  );
+
+/*
 |--------------------------------------------------------------------------
 | JWT
 |--------------------------------------------------------------------------
@@ -713,10 +737,7 @@ export const googleAuth = async (
   res
 ) => {
   try {
-    if (
-      !GOOGLE_CLIENT_ID ||
-      !GOOGLE_CLIENT_SECRET
-    ) {
+    if (!isGoogleConfigured()) {
       return redirectWithError(
         res,
         "Google authentication is not configured yet."
@@ -989,6 +1010,13 @@ export const appleAuth = async (
   res
 ) => {
   try {
+    if (!isAppleConfigured()) {
+      return redirectWithError(
+        res,
+        "Apple authentication is not configured yet."
+      );
+    }
+
     const mode =
       req.query.mode === "signup"
         ? "signup"
@@ -1584,15 +1612,24 @@ export const forgotPassword = async (
     });
   }
 
+  // Server-side log only; the response is identical for every outcome.
+  let outcome = "account_not_found";
+
   try {
     const user =
       await findUserByEmail(normalizedEmail);
+
+    if (user && !user.is_active) {
+      outcome = "account_inactive";
+    }
 
     if (user && user.is_active) {
       const baseUrl =
         getPasswordResetBaseUrl();
 
       if (!baseUrl || !isEmailConfigured()) {
+        outcome = "not_configured";
+
         console.warn(
           "Password reset email not sent: FRONTEND_URL or the email service is not configured."
         );
@@ -1618,6 +1655,8 @@ export const forgotPassword = async (
 
         const { hour_count: hourCount, too_soon: tooSoon } =
           recentResult.rows[0];
+
+        outcome = "rate_limited";
 
         if (
           !tooSoon &&
@@ -1664,11 +1703,16 @@ export const forgotPassword = async (
             ]
           );
 
-          await sendPasswordResetEmail({
-            user,
-            resetUrl:
-              `${baseUrl}/reset-password#token=${token}`,
-          });
+          const sent =
+            await sendPasswordResetEmail({
+              user,
+              resetUrl:
+                `${baseUrl}/reset-password#token=${token}`,
+            });
+
+          outcome = sent
+            ? "email_sent"
+            : "email_failed";
         }
       }
     }
@@ -1684,6 +1728,11 @@ export const forgotPassword = async (
         "Unable to process the request. Please try again later.",
     });
   }
+
+  console.info(
+    "Forgot password outcome:",
+    outcome
+  );
 
   // Similar response time whether or not the account exists.
   await waitUntil(

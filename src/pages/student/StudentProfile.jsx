@@ -15,6 +15,7 @@ import {
   apiGet,
   apiPut,
   apiUpload,
+  openProtectedFile,
   API_BASE_URL,
 } from "../../utils/api";
 
@@ -254,10 +255,10 @@ function StudentProfile() {
 
     if (
       file.size >
-      5 * 1024 * 1024
+      4 * 1024 * 1024
     ) {
       setCvError(
-        "CV file must be smaller than 5 MB."
+        "CV file must be 4 MB or smaller."
       );
 
       event.target.value = "";
@@ -367,16 +368,20 @@ function StudentProfile() {
   |--------------------------------------------------------------------------
   */
 
-  const handleViewCV = () => {
+  const handleViewCV = async () => {
     if (!cvUrl) return;
 
-    const fullUrl = getAssetUrl(cvUrl);
+    setCvError("");
 
-    window.open(
-      fullUrl,
-      "_blank",
-      "noopener,noreferrer"
-    );
+    try {
+      // CVs are private: opened through the authenticated endpoint.
+      await openProtectedFile("/students/profile/cv");
+    } catch (viewError) {
+      setCvError(
+        viewError.message ||
+          "Unable to open the CV."
+      );
+    }
   };
 
   /*
@@ -1086,7 +1091,7 @@ function StudentProfile() {
                     </p>
 
                     <p className="mt-1 text-xs text-[#64748B]">
-                      Accepted formats: PDF, DOC, DOCX · Maximum 5 MB
+                      Accepted formats: PDF, DOC, DOCX · Maximum 4 MB
                     </p>
 
                   </div>
