@@ -8,6 +8,8 @@ import NotFound from "./pages/NotFound";
 import OAuthCallback from "./pages/OAuthCallback.jsx";
 import RequireAuth from "./components/RequireAuth";
 import VerifyCertificate from "./pages/VerifyCertificate";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 import StudentLayout from "./layouts/StudentLayout";
 import AdminLayout from "./layouts/AdminLayout";
@@ -64,6 +66,16 @@ function App() {
         <Route
           path="/signup"
           element={<Signup />}
+        />
+
+        <Route
+          path="/forgot-password"
+          element={<ForgotPassword />}
+        />
+
+        <Route
+          path="/reset-password"
+          element={<ResetPassword />}
         />
 
         <Route

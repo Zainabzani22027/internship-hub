@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import {
   createRemoteJWKSet,
@@ -14,6 +15,11 @@ import {
 } from "../models/userModel.js";
 
 import { generateToken } from "../utils/authToken.js";
+
+import {
+  isEmailConfigured,
+  sendEmail,
+} from "../utils/email.js";
 
 import {
   BCRYPT_SALT_ROUNDS,
@@ -1436,5 +1442,429 @@ export const changePassword = async (
       message:
         "Unable to change password.",
     });
+  }
+};
+/*
+|--------------------------------------------------------------------------
+| PASSWORD RESET
+|--------------------------------------------------------------------------
+| - The raw token (32 random bytes) only exists in the emailed link.
+| - Only its SHA-256 hash is stored in password_reset_tokens.
+| - Tokens expire after 15 minutes and are single-use.
+| - Responses never reveal whether an email address is registered.
+| - The link uses a URL fragment (#token=...) so the token is not sent to
+|   the frontend host or written to its request logs.
+|--------------------------------------------------------------------------
+*/
+
+const RESET_TOKEN_TTL_MINUTES = 15;
+
+const RESET_REQUEST_COOLDOWN_SECONDS = 60;
+
+const RESET_MAX_REQUESTS_PER_HOUR = 5;
+
+const FORGOT_PASSWORD_MIN_RESPONSE_MS = 3500;
+
+const EMAIL_PATTERN =
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const RESET_TOKEN_PATTERN =
+  /^[A-Za-z0-9_-]{43}$/;
+
+const INVALID_RESET_LINK_MESSAGE =
+  "This password reset link is invalid or has expired. Please request a new one.";
+
+const hashResetToken = (token) => {
+  return crypto
+    .createHash("sha256")
+    .update(token)
+    .digest("hex");
+};
+
+const escapeHtml = (value) => {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+};
+
+/*
+| The reset link is built only from configuration, never from request
+| headers, so it cannot be redirected to another site.
+*/
+const getPasswordResetBaseUrl = () => {
+  if (process.env.FRONTEND_URL) {
+    return process.env.FRONTEND_URL.replace(/\/+$/, "");
+  }
+
+  if (
+    process.env.VERCEL ||
+    process.env.NODE_ENV === "production"
+  ) {
+    return null;
+  }
+
+  return "http://localhost:5173";
+};
+
+const waitUntil = (timestamp) => {
+  const remaining = timestamp - Date.now();
+
+  return remaining > 0
+    ? new Promise((resolve) => setTimeout(resolve, remaining))
+    : Promise.resolve();
+};
+
+const sendPasswordResetEmail = async ({ user, resetUrl }) => {
+  const name = escapeHtml(user.full_name || "there");
+  const safeUrl = escapeHtml(resetUrl);
+
+  return sendEmail({
+    to: user.email,
+    subject: "Reset your InternShipHub password",
+    text: [
+      `Hi ${user.full_name || "there"},`,
+      "",
+      "We received a request to reset your InternShipHub password.",
+      `Open this link within ${RESET_TOKEN_TTL_MINUTES} minutes to choose a new password:`,
+      resetUrl,
+      "",
+      "If you did not request this, you can ignore this email. Your password will not change.",
+      "",
+      "InternShipHub - Opportunities Without Borders",
+    ].join("\n"),
+    html: `
+      <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0f172a">
+        <h2 style="color:#2563eb">InternShipHub</h2>
+        <p>Hi ${name},</p>
+        <p>We received a request to reset your InternShipHub password.</p>
+        <p>This link expires in ${RESET_TOKEN_TTL_MINUTES} minutes and can be used only once.</p>
+        <p style="margin:28px 0">
+          <a href="${safeUrl}" style="background:#2563eb;color:#ffffff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold">Reset Password</a>
+        </p>
+        <p style="font-size:13px;color:#64748b">If the button does not work, copy this link into your browser:<br>${safeUrl}</p>
+        <p style="font-size:13px;color:#64748b">If you did not request this, you can ignore this email. Your password will not change.</p>
+      </div>
+    `,
+  });
+};
+
+/*
+|--------------------------------------------------------------------------
+| FORGOT PASSWORD
+|--------------------------------------------------------------------------
+| POST /api/auth/forgot-password  { email }
+|--------------------------------------------------------------------------
+*/
+
+export const forgotPassword = async (
+  req,
+  res
+) => {
+  const startedAt = Date.now();
+
+  const { email } = req.body || {};
+
+  const normalizedEmail =
+    typeof email === "string"
+      ? email.trim()
+      : "";
+
+  if (
+    !normalizedEmail ||
+    normalizedEmail.length > 254 ||
+    !EMAIL_PATTERN.test(normalizedEmail)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message:
+        "Please enter a valid email address.",
+    });
+  }
+
+  try {
+    const user =
+      await findUserByEmail(normalizedEmail);
+
+    if (user && user.is_active) {
+      const baseUrl =
+        getPasswordResetBaseUrl();
+
+      if (!baseUrl || !isEmailConfigured()) {
+        console.warn(
+          "Password reset email not sent: FRONTEND_URL or the email service is not configured."
+        );
+      } else {
+        const recentResult =
+          await pool.query(
+            `
+            SELECT
+              COUNT(*)::int AS hour_count,
+              COALESCE(
+                MAX(created_at) > NOW() - make_interval(secs => $2),
+                false
+              ) AS too_soon
+            FROM password_reset_tokens
+            WHERE user_id = $1
+              AND created_at > NOW() - INTERVAL '1 hour'
+            `,
+            [
+              user.id,
+              RESET_REQUEST_COOLDOWN_SECONDS,
+            ]
+          );
+
+        const { hour_count: hourCount, too_soon: tooSoon } =
+          recentResult.rows[0];
+
+        if (
+          !tooSoon &&
+          hourCount < RESET_MAX_REQUESTS_PER_HOUR
+        ) {
+          const token =
+            crypto.randomBytes(32).toString("base64url");
+
+          // Older unused links stop working when a new one is issued.
+          await pool.query(
+            `
+            UPDATE password_reset_tokens
+            SET used_at = NOW()
+            WHERE user_id = $1
+              AND used_at IS NULL
+            `,
+            [user.id]
+          );
+
+          await pool.query(
+            `
+            DELETE FROM password_reset_tokens
+            WHERE expires_at < NOW() - INTERVAL '1 day'
+            `
+          );
+
+          await pool.query(
+            `
+            INSERT INTO password_reset_tokens (
+              user_id,
+              token_hash,
+              expires_at
+            )
+            VALUES (
+              $1,
+              $2,
+              NOW() + make_interval(mins => $3)
+            )
+            `,
+            [
+              user.id,
+              hashResetToken(token),
+              RESET_TOKEN_TTL_MINUTES,
+            ]
+          );
+
+          await sendPasswordResetEmail({
+            user,
+            resetUrl:
+              `${baseUrl}/reset-password#token=${token}`,
+          });
+        }
+      }
+    }
+  } catch (error) {
+    console.error(
+      "Forgot password error:",
+      error.message
+    );
+
+    return res.status(500).json({
+      success: false,
+      message:
+        "Unable to process the request. Please try again later.",
+    });
+  }
+
+  // Similar response time whether or not the account exists.
+  await waitUntil(
+    startedAt + FORGOT_PASSWORD_MIN_RESPONSE_MS
+  );
+
+  return res.status(200).json({
+    success: true,
+    message:
+      "If an account exists for this email, a password reset link has been sent. Please check your inbox and spam folder.",
+  });
+};
+
+/*
+|--------------------------------------------------------------------------
+| RESET PASSWORD
+|--------------------------------------------------------------------------
+| POST /api/auth/reset-password  { token, newPassword, confirmPassword }
+|--------------------------------------------------------------------------
+*/
+
+export const resetPassword = async (
+  req,
+  res
+) => {
+  const {
+    token,
+    newPassword,
+    confirmPassword,
+  } = req.body || {};
+
+  if (
+    typeof token !== "string" ||
+    !RESET_TOKEN_PATTERN.test(token)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: INVALID_RESET_LINK_MESSAGE,
+    });
+  }
+
+  const policyError =
+    validateNewPassword(newPassword);
+
+  if (policyError) {
+    return res.status(400).json({
+      success: false,
+      message: policyError,
+    });
+  }
+
+  if (newPassword !== confirmPassword) {
+    return res.status(400).json({
+      success: false,
+      message:
+        "New password and confirm password do not match.",
+    });
+  }
+
+  let client;
+
+  try {
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+
+    // Atomically consume the token so it can only be used once.
+    const tokenResult =
+      await client.query(
+        `
+        UPDATE password_reset_tokens
+        SET used_at = NOW()
+        WHERE token_hash = $1
+          AND used_at IS NULL
+          AND expires_at > NOW()
+        RETURNING user_id
+        `,
+        [hashResetToken(token)]
+      );
+
+    if (tokenResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        success: false,
+        message: INVALID_RESET_LINK_MESSAGE,
+      });
+    }
+
+    const userResult =
+      await client.query(
+        `
+        SELECT id, is_active, password_hash
+        FROM users
+        WHERE id = $1
+        LIMIT 1
+        FOR UPDATE
+        `,
+        [tokenResult.rows[0].user_id]
+      );
+
+    const user =
+      userResult.rows[0];
+
+    if (!user || !user.is_active) {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        success: false,
+        message: INVALID_RESET_LINK_MESSAGE,
+      });
+    }
+
+    if (
+      user.password_hash &&
+      (await bcrypt.compare(
+        newPassword,
+        user.password_hash
+      ))
+    ) {
+      // Rolled back, so the link can still be used with another password.
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        success: false,
+        message:
+          "New password must be different from your current password.",
+      });
+    }
+
+    const newPasswordHash =
+      await bcrypt.hash(
+        newPassword,
+        BCRYPT_SALT_ROUNDS
+      );
+
+    // A new hash also invalidates every existing login token (pv claim).
+    await client.query(
+      `
+      UPDATE users
+      SET
+        password_hash = $1,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = $2
+      `,
+      [newPasswordHash, user.id]
+    );
+
+    await client.query(
+      `
+      UPDATE password_reset_tokens
+      SET used_at = NOW()
+      WHERE user_id = $1
+        AND used_at IS NULL
+      `,
+      [user.id]
+    );
+
+    await client.query("COMMIT");
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "Your password has been reset successfully. You can now log in with your new password.",
+    });
+  } catch (error) {
+    if (client) {
+      await client.query("ROLLBACK").catch(() => {});
+    }
+
+    console.error(
+      "Reset password error:",
+      error.message
+    );
+
+    return res.status(500).json({
+      success: false,
+      message:
+        "Unable to reset password. Please try again later.",
+    });
+  } finally {
+    client?.release();
   }
 };

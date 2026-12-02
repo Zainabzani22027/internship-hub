@@ -324,6 +324,13 @@ function Login() {
                       Password
                     </label>
 
+                    <Link
+                      to="/forgot-password"
+                      className="text-sm font-semibold text-blue-600 transition hover:text-purple-600"
+                    >
+                      Forgot Password?
+                    </Link>
+
                   </div>
 
                   <input

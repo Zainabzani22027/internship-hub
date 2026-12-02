@@ -4,5 +4,7 @@ Disallow: /student
 Disallow: /company
 Disallow: /admin
 Disallow: /auth/
+Disallow: /forgot-password
+Disallow: /reset-password
 
 Sitemap: https://internship-hub-zeta.vercel.app/sitemap.xml
