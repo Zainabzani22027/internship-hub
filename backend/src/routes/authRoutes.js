@@ -9,6 +9,8 @@ import {
   appleAuth,
   appleCallback,
   changePassword,
+  forgotPassword,
+  resetPassword,
 } from "../controllers/authController.js";
 
 import {
@@ -44,6 +46,22 @@ router.put(
   "/change-password",
   protect,
   changePassword
+);
+
+/*
+|--------------------------------------------------------------------------
+| PASSWORD RECOVERY
+|--------------------------------------------------------------------------
+*/
+
+router.post(
+  "/forgot-password",
+  forgotPassword
+);
+
+router.post(
+  "/reset-password",
+  resetPassword
 );
 
 /*
