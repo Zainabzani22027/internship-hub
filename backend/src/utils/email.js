@@ -94,7 +94,7 @@ export const sendEmail = async ({ to, subject, html, text }) => {
       }, SEND_TIMEOUT_MS);
     });
 
-    await Promise.race([
+    const info = await Promise.race([
       getTransporter().sendMail({
         from: {
           name: SENDER_NAME,
@@ -107,6 +107,14 @@ export const sendEmail = async ({ to, subject, html, text }) => {
       }),
       timeout,
     ]);
+
+    // Gmail must have accepted the recipient, otherwise nothing is delivered.
+    if (!Array.isArray(info?.accepted) || info.accepted.length === 0) {
+      console.error(
+        "Email sending failed: recipient not accepted by the SMTP server."
+      );
+      return false;
+    }
 
     return true;
   } catch (error) {

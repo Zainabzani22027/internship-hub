@@ -19,9 +19,10 @@ const createUpload = ({ allowedExtensions, maxFileSize, message }) =>
     limits: { fileSize: maxFileSize },
   });
 
+// Vercel rejects request bodies above about 4.5 MB, so CVs are capped at 4 MB.
 const uploadCV = createUpload({
   allowedExtensions: [".pdf", ".doc", ".docx"],
-  maxFileSize: 5 * 1024 * 1024,
+  maxFileSize: 4 * 1024 * 1024,
   message: "Only PDF, DOC and DOCX files are allowed.",
 });
 

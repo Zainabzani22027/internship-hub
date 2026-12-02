@@ -88,10 +88,11 @@ app.use(
 |--------------------------------------------------------------------------
 */
 
+// Only profile images are public. CVs are served by protected endpoints.
 app.use(
-  "/uploads",
+  "/uploads/profile-images",
   express.static(
-    path.join(__dirname, "../uploads")
+    path.join(__dirname, "../uploads/profile-images")
   )
 );
 
