@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FcGoogle } from "react-icons/fc";
-import { FaApple } from "react-icons/fa";
 import { apiPost, API_BASE_URL } from "../utils/api";
 
 function Login() {
@@ -209,10 +208,10 @@ function Login() {
               )}
 
               {/* =================================================
-                  GOOGLE / APPLE
+                  GOOGLE
               ================================================== */}
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3">
 
                 <button
                   type="button"
@@ -235,30 +234,6 @@ function Login() {
                   {socialLoading === "google"
                     ? "Connecting..."
                     : "Google"}
-
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSocialLogin("apple")
-                  }
-                  disabled={
-                    loading ||
-                    socialLoading !== ""
-                  }
-                  className="flex items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-
-                  {socialLoading === "apple" ? (
-                    <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
-                  ) : (
-                    <FaApple className="text-xl text-black" />
-                  )}
-
-                  {socialLoading === "apple"
-                    ? "Connecting..."
-                    : "Apple"}
 
                 </button>
 
