@@ -242,7 +242,12 @@ saved_internships
 certificates
 notifications
 reports
+password_reset_tokens
+login_attempts
 ```
+
+The full structure is documented in `backend/database/schema.sql`, and the migrations to apply to an
+existing database are listed in `backend/database/README.md`.
 
 ### Categories
 
@@ -321,10 +326,19 @@ The backend provides REST API endpoints for the major platform modules.
 /api/notifications
 ```
 
+### Platform reports
+
+```text
+POST /api/reports                 (student: report an internship or company)
+GET  /api/admin/reports           (admin: list, ?status= &search=)
+PUT  /api/admin/reports/:id       (admin: REVIEWED / RESOLVED / DISMISSED + note)
+```
+
 ### Administration
 
 ```text
 /api/admin
+GET /api/admin/applications       (view-only list with search, status filter, pagination)
 ```
 
 ---
@@ -540,6 +554,10 @@ localhost:5432
 
 The backend connects to the database using the PostgreSQL configuration stored in `.env`.
 
+Create the tables with `backend/database/schema.sql` on a new empty database, or apply the files in
+`backend/database/migrations` (in order) to an existing one. See `backend/database/README.md`.
+Never run `schema.sql` against an existing or production database.
+
 ---
 
 ## 18. Running the Complete Project
@@ -728,3 +746,13 @@ Workflow:
 5. A revoked certificate cannot be downloaded as an active certificate.
 
 The internship posting success screen now redirects automatically to Company > Manage Internships after 2.5 seconds.
+
+## Security, notifications and reports update (Dec 2026)
+
+- **CORS** only allows the configured `FRONTEND_URL` (and the local Vite dev server outside production).
+- **Login rate limiting** is stored in PostgreSQL (`login_attempts`): 5 failed attempts per email and IP, 20 per email and 30 per IP in 15 minutes, then HTTP 429 with `Retry-After`. Emails and IPs are stored only as HMAC hashes. A successful login or a password reset clears the failures for that email. If the table is unavailable, login keeps working and a warning is logged.
+- **Admin route IDs** are validated; invalid IDs return 400 instead of a database error.
+- **Notifications** (bell for Admin and Company, student bell and page) are real database records with unread counts, mark-as-read and internal links.
+- **Platform reports**: students can report an internship or company (5 per day, no duplicate pending reports); admins review them at Admin > Platform Reports.
+- **Admin > Applications** is a view-only list of all applications (no CV access).
+- Apple sign-in buttons were removed because Apple login is not configured; Google sign-in is unchanged.
