@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 import { apiGet } from "../../utils/api";
+import NotificationBell from "../../components/NotificationBell";
 
 function CompanyHome() {
   const navigate = useNavigate();
@@ -260,7 +261,11 @@ function CompanyHome() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex justify-end">
+              <NotificationBell />
+            </div>
+
             <button
               type="button"
               onClick={() => navigate("/company/post-internship")}

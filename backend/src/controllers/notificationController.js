@@ -13,14 +13,18 @@ export const getNotifications = async (req, res) => {
     const result = await pool.query(
       `
       SELECT
-        id,
-        title,
-        message,
-        is_read,
-        created_at
-      FROM notifications
-      WHERE user_id = $1
-      ORDER BY created_at DESC, id DESC
+        n.id,
+        n.title,
+        n.message,
+        n.is_read,
+        n.created_at,
+        -- to_jsonb keeps this working before the "link" migration is applied.
+        to_jsonb(n)->>'link' AS link,
+        to_jsonb(n)->>'notification_type' AS notification_type
+      FROM notifications n
+      WHERE n.user_id = $1
+      ORDER BY n.created_at DESC, n.id DESC
+      LIMIT 200
       `,
       [req.user.id]
     );

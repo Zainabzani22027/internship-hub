@@ -5,8 +5,13 @@ import {
   getAdminStudents,
   updateAdminStudent,
   updateUserStatus,
-  getReports,
+  getAdminApplications,
 } from "../controllers/adminController.js";
+
+import {
+  getAdminReports,
+  reviewReport,
+} from "../controllers/reportController.js";
 
 // Company verification routes live in adminCompanyRoutes.js and
 // internship review routes in adminInternshipRoutes.js (both mounted
@@ -21,6 +26,8 @@ import {
   protect,
   authorize,
 } from "../middleware/authMiddleware.js";
+
+import { validateIdParam } from "../middleware/validateIdParam.js";
 
 const router = express.Router();
 
@@ -54,6 +61,7 @@ router.put(
   "/students/:id",
   protect,
   authorize("ADMIN"),
+  validateIdParam("id"),
   updateAdminStudent
 );
 
@@ -61,6 +69,7 @@ router.put(
   "/users/:id/status",
   protect,
   authorize("ADMIN"),
+  validateIdParam("id"),
   updateUserStatus
 );
 
@@ -81,6 +90,7 @@ router.put(
   "/certificates/:id/status",
   protect,
   authorize("ADMIN"),
+  validateIdParam("id"),
   updateAdminCertificateStatus
 );
 
@@ -94,7 +104,28 @@ router.get(
   "/reports",
   protect,
   authorize("ADMIN"),
-  getReports
+  getAdminReports
+);
+
+router.put(
+  "/reports/:id",
+  protect,
+  authorize("ADMIN"),
+  validateIdParam("id"),
+  reviewReport
+);
+
+/*
+|--------------------------------------------------------------------------
+| ADMIN APPLICATIONS (view only)
+|--------------------------------------------------------------------------
+*/
+
+router.get(
+  "/applications",
+  protect,
+  authorize("ADMIN"),
+  getAdminApplications
 );
 
 export default router;

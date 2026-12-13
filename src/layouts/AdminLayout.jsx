@@ -2,12 +2,13 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   FaBars,
-  FaBell,
   FaBriefcase,
   FaBuilding,
   FaChartBar,
   FaChevronRight,
   FaClipboardList,
+  FaFileAlt,
+  FaFlag,
   FaCog,
   FaGraduationCap,
   FaSignOutAlt,
@@ -15,6 +16,8 @@ import {
   FaUserShield,
   FaUsers,
 } from "react-icons/fa";
+
+import NotificationBell from "../components/NotificationBell";
 
 function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -43,6 +46,11 @@ function AdminLayout() {
       icon: <FaBriefcase />,
     },
     {
+      name: "Applications",
+      path: "/admin/applications",
+      icon: <FaFileAlt />,
+    },
+    {
       name: "Certificates",
       path: "/admin/certificates",
       icon: <FaClipboardList />,
@@ -51,6 +59,11 @@ function AdminLayout() {
       name: "Reports",
       path: "/admin/reports",
       icon: <FaChartBar />,
+    },
+    {
+      name: "Platform Reports",
+      path: "/admin/platform-reports",
+      icon: <FaFlag />,
     },
     {
       name: "Settings",
@@ -283,16 +296,8 @@ function AdminLayout() {
 
           <div className="flex items-center gap-3">
 
-            {/* Notification */}
-            <button
-              type="button"
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-[#2563EB]"
-              title="Notifications"
-            >
-              <FaBell />
-
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
-            </button>
+            {/* Notifications */}
+            <NotificationBell />
 
             {/* Admin Avatar */}
             <div className="hidden items-center gap-3 sm:flex">

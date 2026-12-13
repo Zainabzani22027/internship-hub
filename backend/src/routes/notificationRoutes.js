@@ -10,6 +10,8 @@ import {
   protect,
 } from "../middleware/authMiddleware.js";
 
+import { validateIdParam } from "../middleware/validateIdParam.js";
+
 const router = express.Router();
 
 
@@ -48,6 +50,7 @@ router.put(
 router.put(
   "/:id/read",
   protect,
+  validateIdParam("id"),
   markNotificationAsRead
 );
 

@@ -48,6 +48,8 @@ const ManageCompanies = lazy(() => import("./pages/admin/ManageCompanies"));
 const ManageAdminInternships = lazy(() => import("./pages/admin/ManageInternships"));
 const ManageCertificates = lazy(() => import("./pages/admin/ManageCertificates"));
 const Reports = lazy(() => import("./pages/admin/Reports"));
+const PlatformReports = lazy(() => import("./pages/admin/PlatformReports"));
+const ManageApplications = lazy(() => import("./pages/admin/ManageApplications"));
 const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
 
 function PageLoader() {
@@ -271,6 +273,16 @@ function App() {
           <Route
             path="reports"
             element={<Reports />}
+          />
+
+          <Route
+            path="platform-reports"
+            element={<PlatformReports />}
+          />
+
+          <Route
+            path="applications"
+            element={<ManageApplications />}
           />
 
           <Route

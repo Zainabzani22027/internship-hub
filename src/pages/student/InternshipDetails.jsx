@@ -11,6 +11,7 @@ import {
 } from "react-icons/fi";
 
 import { apiGet, apiPost } from "../../utils/api";
+import ReportModal from "../../components/ReportModal";
 
 function InternshipDetails() {
   const { id } = useParams();
@@ -19,6 +20,7 @@ function InternshipDetails() {
   const [internship, setInternship] = useState(null);
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -361,12 +363,29 @@ function InternshipDetails() {
                   your profile information with the
                   company for recruitment purposes.
                 </p>
+
+                <button
+                  type="button"
+                  onClick={() => setReportOpen(true)}
+                  className="mt-4 text-xs font-semibold text-red-600 hover:underline"
+                >
+                  Report a problem with this internship
+                </button>
               </div>
             </div>
           </div>
 
         </div>
       </div>
+
+      {reportOpen && (
+        <ReportModal
+          internshipId={internship.id}
+          internshipTitle={internship.title}
+          companyName={internship.company_name}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
     </div>
   );
 }

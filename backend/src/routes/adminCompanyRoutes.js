@@ -12,6 +12,8 @@ import {
   authorize,
 } from "../middleware/authMiddleware.js";
 
+import { validateIdParam } from "../middleware/validateIdParam.js";
+
 const router = express.Router();
 
 // All registered companies, including companies that have not submitted verification.
@@ -34,6 +36,7 @@ router.put(
   "/company-verifications/:id",
   protect,
   authorize("ADMIN"),
+  validateIdParam("id"),
   reviewCompanyVerification
 );
 
@@ -41,6 +44,7 @@ router.put(
   "/companies/:id",
   protect,
   authorize("ADMIN"),
+  validateIdParam("id"),
   updateAdminCompany
 );
 

@@ -20,6 +20,7 @@ import companyApplicationRoutes from "./routes/companyApplicationRoutes.js";
 import savedInternshipRoutes from "./routes/savedInternshipRoutes.js";
 import certificateRoutes from "./routes/certificateRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
+import reportRoutes from "./routes/reportRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import studentProfileRoutes from "./routes/studentProfileRoutes.js";
 
@@ -50,9 +51,40 @@ app.use((req, res, next) => {
 |--------------------------------------------------------------------------
 */
 
+const normalizeOrigin = (value) =>
+  String(value || "").trim().replace(/\/+$/, "");
+
+const IS_DEPLOYED =
+  Boolean(process.env.VERCEL) ||
+  process.env.NODE_ENV === "production";
+
+// Only the configured frontend (and, outside production, the local Vite
+// dev server) may call this API from a browser.
+const allowedOrigins = new Set(
+  [
+    normalizeOrigin(process.env.FRONTEND_URL),
+    ...(IS_DEPLOYED
+      ? []
+      : ["http://localhost:5173", "http://127.0.0.1:5173"]),
+  ].filter(Boolean)
+);
+
+if (IS_DEPLOYED && allowedOrigins.size === 0) {
+  console.warn(
+    "CORS: FRONTEND_URL is not set, so no browser origin is allowed."
+  );
+}
+
 app.use(
   cors({
-    origin: true,
+    // Requests without an Origin header (curl, health checks, server-to-
+    // server, OAuth redirects) are not browser cross-origin requests.
+    // Other origins simply receive no CORS headers.
+    origin: (origin, callback) =>
+      callback(
+        null,
+        !origin || allowedOrigins.has(normalizeOrigin(origin))
+      ),
     methods: [
       "GET",
       "POST",
@@ -235,6 +267,14 @@ app.use(
   "/api/notifications",
   notificationRoutes
 );
+
+/*
+|--------------------------------------------------------------------------
+| REPORTS (students report internships / companies)
+|--------------------------------------------------------------------------
+*/
+
+app.use("/api/reports", reportRoutes);
 
 /*
 |--------------------------------------------------------------------------

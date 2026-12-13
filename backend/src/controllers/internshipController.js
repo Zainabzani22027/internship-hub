@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { notifyAdmins } from "../utils/notifications.js";
 
 const normalizePaymentType = (value) => {
   const normalized = String(value || "UNPAID").trim().toUpperCase();
@@ -133,6 +134,12 @@ export const createInternship = async (req, res) => {
         normalizeSkills(skills),
         deadline,
       ]
+    );
+
+    await notifyAdmins(
+      "Internship awaiting approval",
+      `A new internship "${result.rows[0].title}" was submitted for review.`,
+      { link: "/admin/internships", type: "INTERNSHIP_SUBMITTED" }
     );
 
     return res.status(201).json({
@@ -339,6 +346,12 @@ export const updateCompanyInternship = async (req, res) => {
         message: "Internship not found or you are not authorized to edit it.",
       });
     }
+
+    await notifyAdmins(
+      "Internship updated for review",
+      `The internship "${result.rows[0].title}" was edited and needs a new review.`,
+      { link: "/admin/internships", type: "INTERNSHIP_UPDATED" }
+    );
 
     return res.status(200).json({
       success: true,
