@@ -14,166 +14,157 @@ import {
 
 import { apiGet } from "../../utils/api";
 
+const reasonLabels = {
+  FAKE_LISTING: "Fake listing",
+  SCAM_OR_PAYMENT_REQUEST: "Scam or payment request",
+  INAPPROPRIATE_CONTENT: "Inappropriate content",
+  MISLEADING_INFORMATION: "Misleading information",
+  OTHER: "Other report",
+};
+
 function Reports() {
   const [reportData, setReportData] = useState(null);
+  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [reportsError, setReportsError] = useState("");
+  const [statsError, setStatsError] = useState("");
 
   useEffect(() => {
     loadReports();
   }, []);
 
+  /*
+  | Statistics come from GET /api/admin/dashboard (the same source as the
+  | Admin Dashboard), reports from GET /api/admin/reports. Both load
+  | independently so one failing does not hide the other.
+  */
   const loadReports = async () => {
-    try {
-      setLoading(true);
-      setError("");
+    setLoading(true);
+    setReportsError("");
+    setStatsError("");
 
-      const response = await apiGet("/admin/reports");
+    const [reportsResult, statsResult] =
+      await Promise.allSettled([
+        apiGet("/admin/reports"),
+        apiGet("/admin/dashboard"),
+      ]);
 
-      setReportData(response);
-    } catch (err) {
-      console.error("Reports loading error:", err);
-      setError(err.message || "Unable to load reports.");
-    } finally {
-      setLoading(false);
+    if (reportsResult.status === "fulfilled") {
+      setReportData(reportsResult.value);
+    } else {
+      console.error(
+        "Reports loading error:",
+        reportsResult.reason
+      );
+      setReportData(null);
+      setReportsError(
+        reportsResult.reason?.message ||
+          "Unable to load reports."
+      );
     }
+
+    if (
+      statsResult.status === "fulfilled" &&
+      statsResult.value?.stats &&
+      typeof statsResult.value.stats === "object"
+    ) {
+      setStats(statsResult.value.stats);
+    } else {
+      if (statsResult.status === "rejected") {
+        console.error(
+          "Statistics loading error:",
+          statsResult.reason
+        );
+      }
+      setStats(null);
+      setStatsError(
+        (statsResult.status === "rejected" &&
+          statsResult.reason?.message) ||
+          "Unable to load platform statistics."
+      );
+    }
+
+    setLoading(false);
   };
 
   /*
   |--------------------------------------------------------------------------
   | SAFE DATA HELPERS
   |--------------------------------------------------------------------------
+  | A statistic is a number only when the API actually returned it;
+  | otherwise it is null and rendered as "—", never as a misleading 0.
   */
+
+  const toStat = (value) => {
+    if (
+      value === undefined ||
+      value === null ||
+      value === ""
+    ) {
+      return null;
+    }
+
+    const number = Number(value);
+
+    return Number.isFinite(number) ? number : null;
+  };
+
+  const displayStat = (value) =>
+    value === null ? "—" : value;
 
   const reports = Array.isArray(reportData?.reports)
     ? reportData.reports
-    : Array.isArray(reportData?.data)
-      ? reportData.data
-      : [];
+    : [];
 
-  const totalReports =
-    Number(
-      reportData?.count ??
-        reportData?.total ??
-        reports.length
-    ) || 0;
+  const totalReports = reportData
+    ? toStat(reportData.count ?? reports.length)
+    : null;
 
-  const dashboardStats = reportData?.stats || {};
+  const totalStudents = toStat(stats?.totalStudents);
+  const totalCompanies = toStat(stats?.totalCompanies);
+  const totalInternships = toStat(stats?.totalInternships);
+  const totalApplications = toStat(stats?.totalApplications);
+  const liveInternships = toStat(stats?.liveInternships);
+  const certificates = toStat(stats?.totalCertificates);
 
-  const totalStudents =
-    Number(
-      dashboardStats.totalStudents ??
-        reportData?.totalStudents ??
-        0
-    ) || 0;
-
-  const totalCompanies =
-    Number(
-      dashboardStats.totalCompanies ??
-        reportData?.totalCompanies ??
-        0
-    ) || 0;
-
-  const totalInternships =
-    Number(
-      dashboardStats.totalInternships ??
-        reportData?.totalInternships ??
-        0
-    ) || 0;
-
-  const totalApplications =
-    Number(
-      dashboardStats.totalApplications ??
-        reportData?.totalApplications ??
-        0
-    ) || 0;
-
-  const verifiedCompanies =
-    Number(
-      dashboardStats.verifiedCompanies ??
-        reportData?.verifiedCompanies ??
-        0
-    ) || 0;
-
-  const pendingReviews =
-    Number(
-      dashboardStats.pendingReviews ??
-        reportData?.pendingReviews ??
-        0
-    ) || 0;
-
-  const liveInternships =
-    Number(
-      dashboardStats.liveInternships ??
-        reportData?.liveInternships ??
-        0
-    ) || 0;
-
-  const certificates =
-    Number(
-      dashboardStats.certificates ??
-        reportData?.certificates ??
-        0
-    ) || 0;
+  // Not provided by GET /api/admin/dashboard, so shown as unavailable.
+  const verifiedCompanies = toStat(stats?.verifiedCompanies);
+  const pendingReviews = toStat(stats?.pendingReviews);
 
   /*
   |--------------------------------------------------------------------------
   | APPLICATION STATISTICS
   |--------------------------------------------------------------------------
+  | The dashboard API does not return a per-status breakdown yet. Values
+  | stay null ("—") until it does; bar widths are real shares of the
+  | total applications instead of fixed placeholder percentages.
   */
 
   const applicationStats = [
-    {
-      label: "Applied",
-      value: Number(
-        dashboardStats.applied ??
-          reportData?.applied ??
-          0
-      ),
-      percentage: 70,
-      style: "bg-blue-500",
-    },
-    {
-      label: "Under Review",
-      value: Number(
-        dashboardStats.underReview ??
-          reportData?.underReview ??
-          0
-      ),
-      percentage: 52,
-      style: "bg-amber-500",
-    },
-    {
-      label: "Shortlisted",
-      value: Number(
-        dashboardStats.shortlisted ??
-          reportData?.shortlisted ??
-          0
-      ),
-      percentage: 38,
-      style: "bg-purple-500",
-    },
-    {
-      label: "Selected",
-      value: Number(
-        dashboardStats.selected ??
-          reportData?.selected ??
-          0
-      ),
-      percentage: 25,
-      style: "bg-green-500",
-    },
-    {
-      label: "Rejected",
-      value: Number(
-        dashboardStats.rejected ??
-          reportData?.rejected ??
-          0
-      ),
-      percentage: 30,
-      style: "bg-red-500",
-    },
-  ];
+    { label: "Applied", key: "applied", style: "bg-blue-500" },
+    { label: "Under Review", key: "underReview", style: "bg-amber-500" },
+    { label: "Shortlisted", key: "shortlisted", style: "bg-purple-500" },
+    { label: "Selected", key: "selected", style: "bg-green-500" },
+    { label: "Rejected", key: "rejected", style: "bg-red-500" },
+  ].map((item) => {
+    const value = toStat(stats?.[item.key]);
+
+    return {
+      ...item,
+      value,
+      percentage:
+        value !== null && totalApplications > 0
+          ? Math.min(
+              Math.round((value / totalApplications) * 100),
+              100
+            )
+          : 0,
+    };
+  });
+
+  const hasApplicationBreakdown = applicationStats.some(
+    (item) => item.value !== null
+  );
 
   /*
   |--------------------------------------------------------------------------
@@ -182,14 +173,10 @@ function Reports() {
   */
 
   const categoryStats = Array.isArray(
-    reportData?.categoryStats
+    stats?.categoryStats
   )
-    ? reportData.categoryStats
-    : Array.isArray(
-        dashboardStats.categoryStats
-      )
-      ? dashboardStats.categoryStats
-      : [];
+    ? stats.categoryStats
+    : [];
 
   /*
   |--------------------------------------------------------------------------
@@ -202,6 +189,7 @@ function Reports() {
     .map((item, index) => {
       const title =
         item.title ||
+        reasonLabels[item.reason] ||
         item.report_type ||
         item.type ||
         "Platform Report";
@@ -327,10 +315,25 @@ function Reports() {
 
         </div>
 
-        {/* Error */}
-        {error && (
+        {/* Errors */}
+        {statsError && (
+          <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-600 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              Platform statistics could not be loaded: {statsError}
+            </span>
+            <button
+              type="button"
+              onClick={loadReports}
+              className="shrink-0 rounded-lg bg-white px-4 py-2 text-xs font-bold text-red-600 shadow-sm transition hover:bg-red-100"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {reportsError && (
           <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-600">
-            {error}
+            Platform reports could not be loaded: {reportsError}
           </div>
         )}
 
@@ -347,7 +350,7 @@ function Reports() {
                 </p>
 
                 <p className="mt-2 text-3xl font-extrabold text-[#0F172A]">
-                  {totalStudents}
+                  {displayStat(totalStudents)}
                 </p>
 
                 <div className="mt-2 flex items-center gap-1 text-xs font-bold text-green-600">
@@ -373,7 +376,7 @@ function Reports() {
                 </p>
 
                 <p className="mt-2 text-3xl font-extrabold text-[#0F172A]">
-                  {totalCompanies}
+                  {displayStat(totalCompanies)}
                 </p>
 
                 <div className="mt-2 flex items-center gap-1 text-xs font-bold text-green-600">
@@ -399,7 +402,7 @@ function Reports() {
                 </p>
 
                 <p className="mt-2 text-3xl font-extrabold text-[#0F172A]">
-                  {totalInternships}
+                  {displayStat(totalInternships)}
                 </p>
 
                 <div className="mt-2 flex items-center gap-1 text-xs font-bold text-green-600">
@@ -425,7 +428,7 @@ function Reports() {
                 </p>
 
                 <p className="mt-2 text-3xl font-extrabold text-[#0F172A]">
-                  {totalApplications}
+                  {displayStat(totalApplications)}
                 </p>
 
                 <div className="mt-2 flex items-center gap-1 text-xs font-bold text-green-600">
@@ -457,6 +460,12 @@ function Reports() {
               <p className="mt-1 text-sm text-slate-500">
                 Current application distribution.
               </p>
+
+              {!hasApplicationBreakdown && (
+                <p className="mt-2 text-xs font-semibold text-slate-400">
+                  Status breakdown is not available from the statistics API yet.
+                </p>
+              )}
             </div>
 
             <div className="space-y-5">
@@ -471,7 +480,7 @@ function Reports() {
                     </span>
 
                     <span className="text-sm font-bold text-[#0F172A]">
-                      {item.value}
+                      {displayStat(item.value)}
                     </span>
 
                   </div>
@@ -481,10 +490,7 @@ function Reports() {
                     <div
                       className={`h-full rounded-full ${item.style}`}
                       style={{
-                        width:
-                          item.value > 0
-                            ? `${item.percentage}%`
-                            : "0%",
+                        width: `${item.percentage}%`,
                       }}
                     />
 
@@ -621,8 +627,14 @@ function Reports() {
                   </p>
 
                   <p className="mt-1 text-2xl font-extrabold text-green-700">
-                    {verifiedCompanies}
+                    {displayStat(verifiedCompanies)}
                   </p>
+
+                  {verifiedCompanies === null && (
+                    <p className="mt-1 text-xs text-green-700/70">
+                      Not available
+                    </p>
+                  )}
                 </div>
 
               </div>
@@ -644,8 +656,14 @@ function Reports() {
                   </p>
 
                   <p className="mt-1 text-2xl font-extrabold text-amber-700">
-                    {pendingReviews}
+                    {displayStat(pendingReviews)}
                   </p>
+
+                  {pendingReviews === null && (
+                    <p className="mt-1 text-xs text-amber-700/70">
+                      Not available
+                    </p>
+                  )}
                 </div>
 
               </div>
@@ -667,7 +685,7 @@ function Reports() {
                   </p>
 
                   <p className="mt-1 text-2xl font-extrabold text-blue-700">
-                    {liveInternships}
+                    {displayStat(liveInternships)}
                   </p>
                 </div>
 
@@ -690,7 +708,7 @@ function Reports() {
                   </p>
 
                   <p className="mt-1 text-2xl font-extrabold text-purple-700">
-                    {certificates}
+                    {displayStat(certificates)}
                   </p>
                 </div>
 
@@ -786,7 +804,7 @@ function Reports() {
               </p>
 
               <p className="mt-1 text-3xl font-extrabold text-[#0F172A]">
-                {totalReports}
+                {displayStat(totalReports)}
               </p>
 
             </div>
