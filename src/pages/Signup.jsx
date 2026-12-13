@@ -98,9 +98,25 @@ function Signup() {
       return;
     }
 
-    if (formData.password.length < 6) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    // Mirrors backend/src/utils/passwordPolicy.js
+    const password = formData.password;
+
+    if (
+      password.length < 8 ||
+      /\s/.test(password) ||
+      new TextEncoder().encode(password).length > 72 ||
+      !/[a-z]/.test(password) ||
+      !/[A-Z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password)
+    ) {
       setError(
-        "Password must contain at least 6 characters."
+        "Password must be at least 8 characters with an uppercase letter, a lowercase letter, a number and a special character (no spaces)."
       );
       return;
     }
@@ -474,7 +490,7 @@ function Signup() {
                     }
                     value={formData.password}
                     onChange={handleChange}
-                    placeholder="Minimum 6 characters"
+                    placeholder="8+ characters, Aa, 0-9 and a symbol"
                     disabled={loading}
                     className="w-full rounded-xl border border-slate-200 px-4 py-3 pr-12 outline-none focus:border-[#2563EB] focus:ring-4 focus:ring-blue-50 disabled:bg-slate-100"
                   />
