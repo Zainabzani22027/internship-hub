@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { createNotification } from "../utils/notifications.js";
 
 /*
 |--------------------------------------------------------------------------
@@ -131,6 +132,7 @@ export const reviewInternship = async (req, res) => {
         i.approval_status,
         i.internship_status,
         c.verification_status AS company_verification_status,
+        c.user_id AS company_user_id,
         u.is_active AS company_active
 
       FROM internships i
@@ -228,6 +230,16 @@ export const reviewInternship = async (req, res) => {
 
       await client.query("COMMIT");
 
+      await createNotification(
+        internship.company_user_id,
+        "Internship approved",
+        `Your internship "${internship.title}" was approved and is now live.`,
+        {
+          link: `/company/internships/${internship.id}`,
+          type: "INTERNSHIP_REVIEWED",
+        }
+      );
+
       return res.status(200).json({
         success: true,
         message:
@@ -270,6 +282,18 @@ export const reviewInternship = async (req, res) => {
     );
 
     await client.query("COMMIT");
+
+    await createNotification(
+      internship.company_user_id,
+      "Internship rejected",
+      `Your internship "${internship.title}" was rejected.${
+        adminNote?.trim() ? ` Admin note: ${adminNote.trim()}` : ""
+      }`,
+      {
+        link: `/company/internships/${internship.id}`,
+        type: "INTERNSHIP_REVIEWED",
+      }
+    );
 
     return res.status(200).json({
       success: true,

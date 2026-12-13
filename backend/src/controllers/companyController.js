@@ -1,4 +1,8 @@
 import pool from "../config/db.js";
+import {
+  createNotification,
+  notifyAdmins,
+} from "../utils/notifications.js";
 
 /*
 |--------------------------------------------------------------------------
@@ -340,6 +344,12 @@ export const submitCompanyVerification = async (req, res) => {
 
     await client.query("COMMIT");
     transactionStarted = false;
+
+    await notifyAdmins(
+      "Company verification request",
+      `${company.company_name} submitted a verification request for review.`,
+      { link: "/admin/companies", type: "COMPANY_VERIFICATION_SUBMITTED" }
+    );
 
     return res.status(201).json({
       success: true,
@@ -688,6 +698,19 @@ export const reviewCompanyVerification = async (
     }
 
     await client.query("COMMIT");
+
+    await createNotification(
+      companyResult.rows[0].user_id,
+      status === "VERIFIED"
+        ? "Company verification approved"
+        : "Company verification rejected",
+      status === "VERIFIED"
+        ? "Your company has been verified. You can now post internships."
+        : `Your company verification was rejected.${
+            adminNote?.trim() ? ` Admin note: ${adminNote.trim()}` : ""
+          } You can submit a new verification request from your profile.`,
+      { link: "/company/profile", type: "COMPANY_VERIFICATION" }
+    );
 
     return res.status(200).json({
       success: true,

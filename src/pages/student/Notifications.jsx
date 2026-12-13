@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 import {
   FaBell,
@@ -8,6 +9,12 @@ import {
 } from "react-icons/fa";
 
 import { apiGet, apiPut } from "../../utils/api";
+
+// Only in-app paths are followed.
+const isInternalLink = (link) =>
+  typeof link === "string" &&
+  link.startsWith("/") &&
+  !link.startsWith("//");
 
 function Notifications() {
   const [notifications, setNotifications] = useState([]);
@@ -386,22 +393,42 @@ function Notifications() {
 
                         </div>
 
-                        {/* Action */}
+                        {/* Actions */}
 
-                        {!notification.is_read && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              markAsRead(
-                                notification.id
-                              )
-                            }
-                            className="mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] transition hover:bg-blue-50"
-                          >
-                            <FaCheckCircle />
+                        {(!notification.is_read ||
+                          isInternalLink(notification.link)) && (
+                          <div className="mt-4 flex flex-wrap items-center gap-2">
 
-                            Mark as Read
-                          </button>
+                            {isInternalLink(notification.link) && (
+                              <Link
+                                to={notification.link}
+                                onClick={() =>
+                                  !notification.is_read &&
+                                  markAsRead(notification.id)
+                                }
+                                className="rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+                              >
+                                View
+                              </Link>
+                            )}
+
+                            {!notification.is_read && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  markAsRead(
+                                    notification.id
+                                  )
+                                }
+                                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#2563EB] transition hover:bg-blue-50"
+                              >
+                                <FaCheckCircle />
+
+                                Mark as Read
+                              </button>
+                            )}
+
+                          </div>
                         )}
 
                       </div>

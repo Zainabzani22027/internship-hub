@@ -103,7 +103,8 @@ export const markInternshipCompleted = async (req, res) => {
       await createNotification(
         completed.student_user_id,
         "Internship completed",
-        `Your internship "${completed.internship_title}" has been marked as completed. Confirm your full name on the Certificates page to receive your certificate.`
+        `Your internship "${completed.internship_title}" has been marked as completed. Confirm your full name on the Certificates page to receive your certificate.`,
+        { link: "/student/certificates", type: "INTERNSHIP_COMPLETED" }
       );
 
       return res.status(200).json({

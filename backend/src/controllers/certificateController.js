@@ -120,7 +120,8 @@ export const issueCertificate = async (req, res) => {
     await createNotification(
       application.student_user_id,
       "Certificate issued",
-      `Your certificate for "${application.internship_title}" has been issued. Certificate ID: ${result.rows[0].certificate_id}.`
+      `Your certificate for "${application.internship_title}" has been issued. Certificate ID: ${result.rows[0].certificate_id}.`,
+      { link: "/student/certificates", type: "CERTIFICATE" }
     );
     return res.status(201).json({ success: true, message: "Certificate issued successfully.", certificate: result.rows[0] });
   } catch (error) {

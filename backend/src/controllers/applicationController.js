@@ -45,6 +45,8 @@ export const applyForInternship = async (req, res) => {
         i.id,
         i.approval_status,
         i.internship_status,
+        i.title,
+        c.user_id AS company_user_id,
         (i.deadline IS NOT NULL AND i.deadline::date < CURRENT_DATE) AS deadline_passed,
         u.is_active AS company_active
       FROM internships i
@@ -107,6 +109,26 @@ export const applyForInternship = async (req, res) => {
 
     await client.query("COMMIT");
     transactionStarted = false;
+
+    // Best-effort: tell the company about the new application.
+    try {
+      const applicant = await pool.query(
+        "SELECT full_name FROM users WHERE id = $1 LIMIT 1",
+        [req.user.id]
+      );
+
+      await createNotification(
+        internship.company_user_id,
+        "New application received",
+        `${applicant.rows[0]?.full_name || "A student"} applied for "${internship.title}".`,
+        {
+          link: `/company/applications/${result.rows[0].id}`,
+          type: "APPLICATION_RECEIVED",
+        }
+      );
+    } catch (notificationError) {
+      console.error("Application notification error:", notificationError.message);
+    }
 
     return res.status(201).json({
       success: true,
@@ -250,7 +272,8 @@ export const updateApplicationStatus = async (req, res) => {
     await createNotification(
       owned.student_user_id,
       "Application status updated",
-      `Your application for "${owned.internship_title}" ${describeApplicationStatus(status)}.`
+      `Your application for "${owned.internship_title}" ${describeApplicationStatus(status)}.`,
+      { link: "/student/applications", type: "APPLICATION_STATUS" }
     );
 
     return res.status(200).json({
