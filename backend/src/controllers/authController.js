@@ -17,6 +17,17 @@ import {
 import { generateToken } from "../utils/authToken.js";
 
 import {
+  clearLoginAttempts,
+  formatRetryMessage,
+  reserveLoginAttempt,
+} from "../utils/loginRateLimit.js";
+
+// Valid bcrypt hash (cost 12) of a random value, used only to keep login
+// timing the same when the email does not exist.
+const DUMMY_PASSWORD_HASH =
+  "$2b$12$t.Qit/DXhMEu7Xpn20Sbv.VIH1X2T16xUVtoBPG7y618qe/C.HlHy";
+
+import {
   isEmailConfigured,
   sendEmail,
 } from "../utils/email.js";
@@ -664,13 +675,51 @@ export const login = async (
     const {
       email,
       password,
-    } = req.body;
+    } = req.body || {};
 
     if (!email || !password) {
       return res.status(400).json({
         success: false,
         message:
           "Email and password are required.",
+      });
+    }
+
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      email.trim().length > 254 ||
+      password.length > 1024
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Invalid email or password.",
+      });
+    }
+
+    /*
+    | Rate limit BEFORE the password is checked. The attempt is recorded
+    | first, so parallel requests cannot bypass the limit, and a locked
+    | account gives the same answer for correct and wrong passwords.
+    */
+    const attempt =
+      await reserveLoginAttempt(
+        email,
+        req
+      );
+
+    if (attempt.blocked) {
+      res.set(
+        "Retry-After",
+        String(attempt.retryAfterSeconds)
+      );
+
+      return res.status(429).json({
+        success: false,
+        message: formatRetryMessage(
+          attempt.retryAfterSeconds
+        ),
       });
     }
 
@@ -683,6 +732,13 @@ export const login = async (
       !user ||
       !user.password_hash
     ) {
+      // Same work as a real check, so response time does not reveal
+      // whether an account exists.
+      await bcrypt.compare(
+        password,
+        DUMMY_PASSWORD_HASH
+      );
+
       return res.status(401).json({
         success: false,
         message:
@@ -703,6 +759,9 @@ export const login = async (
           "Invalid email or password.",
       });
     }
+
+    // Correct password: forget earlier failures for this email.
+    await clearLoginAttempts(email);
 
     if (!user.is_active) {
       return res.status(403).json({
@@ -1857,7 +1916,7 @@ export const resetPassword = async (
     const userResult =
       await client.query(
         `
-        SELECT id, is_active, password_hash
+        SELECT id, email, is_active, password_hash
         FROM users
         WHERE id = $1
         LIMIT 1
@@ -1924,6 +1983,9 @@ export const resetPassword = async (
     );
 
     await client.query("COMMIT");
+
+    // Lifts any login lock for this email (best effort, after commit).
+    await clearLoginAttempts(user.email);
 
     return res.status(200).json({
       success: true,

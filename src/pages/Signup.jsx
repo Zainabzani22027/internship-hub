@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FcGoogle } from "react-icons/fc";
-import { FaApple, FaEye, FaEyeSlash } from "react-icons/fa";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { apiPost, API_BASE_URL } from "../utils/api";
 
 function Signup() {
@@ -350,7 +350,7 @@ function Signup() {
 
             {/* Social */}
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3">
 
               <button
                 type="button"
@@ -362,18 +362,6 @@ function Signup() {
               >
                 <FcGoogle className="text-xl" />
                 Continue with Google
-              </button>
-
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() =>
-                  handleSocialSignup("apple")
-                }
-                className="flex items-center justify-center gap-3 rounded-xl border border-slate-200 px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <FaApple className="text-xl" />
-                Continue with Apple
               </button>
 
             </div>
