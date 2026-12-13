@@ -486,11 +486,29 @@ export const register = async (
       });
     }
 
-    if (password.length < 6) {
+    if (
+      typeof email !== "string" ||
+      email.trim().length > 254 ||
+      !EMAIL_PATTERN.test(email.trim())
+    ) {
       return res.status(400).json({
         success: false,
         message:
-          "Password must contain at least 6 characters.",
+          "Please enter a valid email address.",
+      });
+    }
+
+    // Same password rules as change/reset password.
+    const passwordError =
+      validateNewPassword(password);
+
+    if (passwordError) {
+      return res.status(400).json({
+        success: false,
+        message: passwordError.replace(
+          /^New password/,
+          "Password"
+        ),
       });
     }
 
@@ -506,7 +524,7 @@ export const register = async (
     }
 
     const existingUser =
-      await findUserByEmail(email);
+      await findUserByEmail(email.trim());
 
     if (existingUser) {
       return res.status(409).json({
@@ -519,7 +537,7 @@ export const register = async (
     const passwordHash =
       await bcrypt.hash(
         password,
-        12
+        BCRYPT_SALT_ROUNDS
       );
 
     await client.query("BEGIN");
@@ -738,6 +756,20 @@ export const googleAuth = async (
 ) => {
   try {
     if (!isGoogleConfigured()) {
+      // Log only the missing variable NAMES (never values) so the
+      // deployment logs show exactly what has to be configured.
+      const missing = [
+        !GOOGLE_CLIENT_ID && "GOOGLE_CLIENT_ID",
+        !GOOGLE_CLIENT_SECRET && "GOOGLE_CLIENT_SECRET",
+        IS_DEPLOYED &&
+          !process.env.GOOGLE_REDIRECT_URI &&
+          "GOOGLE_REDIRECT_URI",
+      ].filter(Boolean);
+
+      console.warn(
+        `Google OAuth is not configured. Missing environment variables: ${missing.join(", ")}`
+      );
+
       return redirectWithError(
         res,
         "Google authentication is not configured yet."
