@@ -393,10 +393,6 @@ function Certificates() {
                 const duration =
                   certificate.duration || "—";
 
-                const certificateUrl =
-                  certificate.certificate_url ||
-                  certificate.certificateUrl;
-
                 const qrCodeUrl =
                   certificate.qr_code_url ||
                   certificate.qrCodeUrl;

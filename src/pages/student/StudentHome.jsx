@@ -21,8 +21,8 @@ function StudentHome() {
       try {
         const data = await apiGet("/applications/student");
         setApplications(data.applications || []);
-      } catch (err) {
-        console.log("Dashboard apps error", err);
+      } catch {
+        // The dashboard simply shows zero applications if they cannot be loaded.
       } finally {
         setLoading(false);
       }

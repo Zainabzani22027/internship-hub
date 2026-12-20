@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   FiArrowLeft,
@@ -25,7 +25,7 @@ function InternshipDetails() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const loadInternship = async () => {
+  const loadInternship = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -43,11 +43,11 @@ function InternshipDetails() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     loadInternship();
-  }, [id]);
+  }, [loadInternship]);
 
   const handleApply = async () => {
     try {
