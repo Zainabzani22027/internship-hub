@@ -27,6 +27,12 @@ const pool = new Pool({
   ssl: useSSL
     ? { rejectUnauthorized: false }
     : false,
+
+  // Serverless: every Vercel instance has its own pool, so keep it small and
+  // release idle connections quickly instead of exhausting Neon connections.
+  max: process.env.VERCEL ? 3 : 10,
+  idleTimeoutMillis: 10000,
+  connectionTimeoutMillis: 10000,
 });
 
 pool.on("connect", () => {

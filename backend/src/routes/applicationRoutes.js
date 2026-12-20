@@ -11,12 +11,15 @@ import {
   authorize,
 } from "../middleware/authMiddleware.js";
 
+import { validateIdParam } from "../middleware/validateIdParam.js";
+
 const router = express.Router();
 
 router.post(
   "/:internshipId",
   protect,
   authorize("STUDENT"),
+  validateIdParam("internshipId"),
   applyForInternship
 );
 
@@ -31,6 +34,7 @@ router.put(
   "/:id/status",
   protect,
   authorize("COMPANY"),
+  validateIdParam("id"),
   updateApplicationStatus
 );
 

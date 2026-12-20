@@ -91,6 +91,7 @@ export const markInternshipCompleted = async (req, res) => {
         AND c.user_id = $1
         AND a.status = 'SELECTED'
         AND a.internship_completed_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM certificates cert WHERE cert.application_id = a.id)
       RETURNING a.id, a.internship_completed_at, a.certificate_full_name,
         sp.user_id AS student_user_id, i.title AS internship_title
       `,
@@ -115,6 +116,28 @@ export const markInternshipCompleted = async (req, res) => {
           internship_completed_at: completed.internship_completed_at,
           certificate_full_name: completed.certificate_full_name,
         },
+      });
+    }
+
+    // A certificate that was issued before completion was tracked must not be
+    // re-opened: the application is already finished (see updateApplicationStatus).
+    const certifiedResult = await pool.query(
+      `
+      SELECT 1
+      FROM applications a
+      INNER JOIN internships i ON i.id = a.internship_id
+      INNER JOIN companies c ON c.id = i.company_id
+      INNER JOIN certificates cert ON cert.application_id = a.id
+      WHERE a.id = $1 AND c.user_id = $2
+      LIMIT 1
+      `,
+      [applicationId, req.user.id]
+    );
+
+    if (certifiedResult.rows.length) {
+      return res.status(409).json({
+        success: false,
+        message: "A certificate has already been issued for this application.",
       });
     }
 

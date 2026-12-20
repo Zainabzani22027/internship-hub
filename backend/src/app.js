@@ -23,6 +23,7 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import studentProfileRoutes from "./routes/studentProfileRoutes.js";
+import { sanitizeJsonResponses } from "./utils/sanitizeFileUrls.js";
 
 dotenv.config();
 
@@ -107,6 +108,9 @@ app.use(
 */
 
 app.use(express.json());
+
+// Never send permanent private-file (CV) links to a browser.
+app.use(sanitizeJsonResponses);
 
 app.use(
   express.urlencoded({

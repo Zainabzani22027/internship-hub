@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import pool from "../config/db.js";
+import { stripCloudinarySignature } from "../utils/sanitizeFileUrls.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -66,7 +67,9 @@ const uploadToCloudinary = async (file, folder, resourceType, deliveryType) => {
     throw new Error("Cloud file upload failed. Please try again.");
   }
 
-  return data.secure_url;
+  // Do not keep the permanent signed link: CVs are read through the protected
+  // endpoints, which sign a short-lived download request on the server.
+  return stripCloudinarySignature(data.secure_url);
 };
 
 // https://res.cloudinary.com/<cloud>/<resource>/<type>/[s--sig--/][v123/]<public_id>

@@ -130,12 +130,17 @@ export const issueCertificate = async (req, res) => {
   }
 };
 
+// A certificate issued before the certificate_full_name column existed has no stored
+// name. Its holder is still identified through certificates.student_id ->
+// student_profiles.user_id -> users.full_name (the same source the original code used),
+// so the account name is the fallback. Nothing is written to those records.
 export const getStudentCertificates = async (req, res) => {
   try {
     const result = await pool.query(
       `
       SELECT cert.id, cert.certificate_id, cert.application_id, cert.internship_id,
-             cert.certificate_full_name, cert.certificate_url, cert.qr_code_url,
+             COALESCE(NULLIF(BTRIM(cert.certificate_full_name), ''), u.full_name) AS certificate_full_name,
+             cert.certificate_url, cert.qr_code_url,
              cert.issue_date, cert.is_verified, i.title AS internship_title,
              i.duration, i.country, i.city, i.work_mode, c.company_name,
              a.internship_completed_at
@@ -143,6 +148,7 @@ export const getStudentCertificates = async (req, res) => {
       INNER JOIN internships i ON cert.internship_id = i.id
       INNER JOIN companies c ON cert.company_id = c.id
       INNER JOIN student_profiles sp ON cert.student_id = sp.id
+      INNER JOIN users u ON u.id = sp.user_id
       INNER JOIN applications a ON a.id = cert.application_id
       WHERE sp.user_id = $1
       ORDER BY cert.issue_date DESC, cert.id DESC
@@ -161,11 +167,14 @@ export const verifyCertificate = async (req, res) => {
     const result = await pool.query(
       `
       SELECT cert.certificate_id, cert.issue_date, cert.is_verified,
-             cert.certificate_full_name AS student_name, i.title AS internship_title,
+             COALESCE(NULLIF(BTRIM(cert.certificate_full_name), ''), u.full_name) AS student_name,
+             i.title AS internship_title,
              i.duration, c.company_name, c.country AS company_country, c.city AS company_city
       FROM certificates cert
       INNER JOIN internships i ON cert.internship_id = i.id
       INNER JOIN companies c ON cert.company_id = c.id
+      LEFT JOIN student_profiles sp ON sp.id = cert.student_id
+      LEFT JOIN users u ON u.id = sp.user_id
       WHERE cert.certificate_id = $1 LIMIT 1
       `,
       [req.params.certificateId]
